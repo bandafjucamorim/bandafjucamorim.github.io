@@ -154,6 +154,14 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 .md .mdi { border-radius: 10px; margin-top: 6px; border: 2px solid transparent; }
 .md .mdi.z0 { background: rgba(197, 27, 245, 0.09); border-color: rgba(197, 27, 245, 0.35); }
 .md .mdi.z1 { background: rgba(90, 53, 232, 0.11); border-color: rgba(90, 53, 232, 0.4); }
+/* Cada grupo (card inteiro) numa cor: rosa, lilás, rosa, lilás... Dentro, as músicas alternam branco e claro */
+.md.g0 { background: rgba(197, 27, 245, 0.13); border: 2px solid rgba(197, 27, 245, 0.5); }
+.md.g1 { background: rgba(90, 53, 232, 0.14); border: 2px solid rgba(90, 53, 232, 0.5); }
+.md.g1 .mdc { color: #5a35e8; }
+.md.g0 .mdc { color: #b012d9; }
+.md.g0 .mdi, .md.g1 .mdi { border-color: transparent; }
+.md.g0 .mdi.z0, .md.g1 .mdi.z0 { background: var(--surface); }
+.md.g0 .mdi.z1, .md.g1 .mdi.z1 { background: rgba(255, 255, 255, 0.45); }
 .md .mdi .mdm { border-top: 0; }
 .md .mdi .card { background: transparent; border-color: transparent; box-shadow: none; }
 .md .mdm .chev { color: var(--muted); font-size: 12px; }
@@ -2432,7 +2440,7 @@ function renderMedley() {
     const list = pool.filter(x => x !== me).map(x => ({ x, ...bestShift(me.w, x.w, me.k, x.k) })).filter(r => r.sim >= 0.6).sort((a, b) => b.sim - a.sim).slice(0, 12);
     const main = Object.entries(me.w).sort((a, b) => b[1] - a[1]).map(([c]) => shapeName(c, textKey(me.s)));
     $("mdCount").textContent = list.length ? `${list.length} ${list.length === 1 ? "música combina" : "músicas combinam"} com ${me.s.title}` : "";
-    $("mdList").innerHTML = list.length ? `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span>${allBtn([me.s.id, ...list.map(r => r.x.s.id)], 0)}</div>
+    $("mdList").innerHTML = list.length ? `<div class="md g0"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span>${allBtn([me.s.id, ...list.map(r => r.x.s.id)], 0)}</div>
       ${mdMember(me.s, 0, null, 0)}${list.map((r, n) => mdMember(r.x.s, r.d, Math.round(r.sim * 100), n + 1)).join("")}</div>`
       : `<div class="list"><div class="empty">Nenhuma música com acordes parecidos.</div></div>`;
     return;
@@ -2459,7 +2467,7 @@ function renderMedley() {
   $("mdList").innerHTML = groups.length ? groups.map((g, gi) => {
     const seed = pool[g[0]], key = textKey(seed.s);
     const main = Object.entries(seed.w).sort((a, b) => b[1] - a[1]).map(([c]) => shapeName(c, key));
-    return `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span><span class="pct">${g.length} músicas</span>${allBtn(g.map(i => pool[i].s.id), gi)}</div>
+    return `<div class="md g${gi % 2}"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span><span class="pct">${g.length} músicas</span>${allBtn(g.map(i => pool[i].s.id), gi)}</div>
       ${g.map((i, x) => mdMember(pool[i].s, x ? best[g[0]][i].d : 0, null, x)).join("")}</div>`;
   }).join("") : `<div class="list"><div class="empty">Nenhum grupo encontrado.</div></div>`;
 }
