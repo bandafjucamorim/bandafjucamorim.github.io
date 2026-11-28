@@ -122,6 +122,16 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 .tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
 .tag.pend { color: var(--warn); }
 .tag.full { color: var(--ok); }
+.md { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
+.md .mdh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.md .mdc { font-weight: 700; color: var(--accent); }
+.md .pct { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.md .mdm { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 2px; font: inherit; color: var(--ink); cursor: pointer; }
+.md .mdm .t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.md .mdm .k { font-size: 13px; font-weight: 700; }
+.md .mdm .ch { font-size: 12px; color: var(--muted); }
+.md .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: var(--line); }
+.md .dot.c-animadas { background: #d01fd8; } .md .dot.c-busca { background: #5a35e8; }
 .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
 .count { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 
@@ -248,6 +258,7 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
   <div class="wrap">
     <a href="#repertorio" data-tab="repertorio">Repertório</a>
     <a href="#musicas" data-tab="musicas">Músicas</a>
+    <a href="#medley" data-tab="medley">Medley</a>
     <a href="#campo" data-tab="campo">Campo</a>
     <a href="#afinador" data-tab="afinador">Achar tom</a>
   </div>
@@ -281,6 +292,16 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
     <div class="chips" id="catChips"></div>
     <p class="count" id="libCount"></p>
     <div id="libList"></div>
+  </section>
+
+  <!-- MEDLEY -->
+  <section id="tab-medley" hidden>
+    <h2>Medley</h2>
+    <p class="sub">Músicas com praticamente os mesmos acordes, que dá para emendar uma na outra. Toque no nome para ver a cifra.</p>
+    <div class="chips" id="mdCat"></div>
+    <select id="mdSong" aria-label="Combina com qual música?"></select>
+    <p class="count" id="mdCount"></p>
+    <div id="mdList"></div>
   </section>
 
   <!-- CAMPO HARMÔNICO -->
@@ -1638,6 +1659,7 @@ function setlistText(withChords) {
   let out = `Repertório do Encontro` + (state.setlist.date ? ` ${fmtDate(state.setlist.date)}` : "") + "\n";
   const cats = [];
   items.forEach(it => { if (!cats.includes(it.song.cat)) cats.push(it.song.cat); });
+  cats.sort((x, y) => { const r = c => ({ animadas: 0, busca: 1 })[slug(c || "")] ?? 2; return r(x) - r(y); });
   cats.forEach(cat => {
     out += `\n${cat}:\n`;
     items.filter(it => it.song.cat === cat).forEach(it => {
@@ -1660,6 +1682,9 @@ function toggleInSet(id) {
     let at = -1;
     items.forEach((it, i) => { const s = getSong(it.id); if (s && s.cat === song.cat) at = i; });
     items.splice(at < 0 ? items.length : at + 1, 0, { id, key: song.key || "" });
+    // Animadas sempre em cima, Busca embaixo (dentro de cada uma, a ordem que vocês escolheram)
+    const rank = it => { const c = slug((getSong(it.id) || {}).cat || ""); return c === "animadas" ? 0 : c === "busca" ? 1 : 2; };
+    state.setlist.items = items.map((it, i) => [it, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(x => x[0]);
     toast("Adicionada ao repertório");
   }
   saveSetlist();
@@ -2247,9 +2272,105 @@ function stopMic() {
 function inClaude() { return !!(window.claude && window.claude.use); }
 
 /* ============================================================
+   ABA: MEDLEY (músicas com praticamente os mesmos acordes)
+   ============================================================ */
+const md = { cat: "Animadas", song: "", cache: null };
+// Peso de cada acorde na música (só acordes simples: tom + menor). Acorde que quase não aparece fica de fora.
+function chordProfile(s) {
+  const c = chordShapes(s.full || s.sheet); if (c.length < 6) return null;
+  const n = {}; c.forEach(x => { n[x] = (n[x] || 0) + 1; });
+  const w = {}; let t = 0;
+  for (const [k, v] of Object.entries(n)) if (v / c.length >= 0.04) { w[k] = v; t += v; }
+  for (const k in w) w[k] /= t;
+  return w;
+}
+const shiftShape = (c, d) => ((+c.replace("m", "") + d) % 12) + (c.endsWith("m") ? "m" : "");
+// 0 a 1: quanto os acordes de B (andando d semitons) batem com os de A
+function chordSim(a, b, d) {
+  let s = 0;
+  for (const k in b) { const k2 = shiftShape(k, d); if (a[k2]) s += Math.min(a[k2], b[k]); }
+  const A = Object.keys(a).filter(k => a[k] >= 0.07), B = Object.keys(b).filter(k => b[k] >= 0.07).map(k => shiftShape(k, d));
+  const inter = A.filter(k => B.includes(k)).length, uni = new Set([...A, ...B]).size;
+  return uni ? s * inter / uni : 0;
+}
+// Quantos semitons B anda para ficar no mesmo tom de A (Am e C contam como o mesmo tom)
+function bestShift(a, b, ka, kb) {
+  const A = parseKey(ka), B = parseKey(kb);
+  let d = 0;
+  if (A && B) d = ((A.pc + (A.minor ? 3 : 0)) - (B.pc + (B.minor ? 3 : 0)) + 24) % 12;
+  return { d, sim: chordSim(a, b, d) };
+}
+function shapeName(c, key) {
+  const k = parseKey(key) || { pc: 0, minor: false }; const pc = +c.replace("m", "");
+  return (prefersFlats(k.pc, k.minor) ? FLATS : SHARPS)[pc] + (c.endsWith("m") ? "m" : "");
+}
+function textKey(s) { return s.key || pastedKey(s.full || "") || ""; }
+function movedKey(s, d) { const k = parseKey(textKey(s)); return k ? keyName(k.pc + d, k.minor) : ""; }
+function medleyData() {
+  const songs = allSongs(), sig = songs.map(s => s.id + (s.updatedAt || "")).join("|");
+  if (md.cache && md.cache.sig === sig) return md.cache;
+  const L = songs.map(s => ({ s, w: chordProfile(s), k: textKey(s) })).filter(x => x.w);
+  md.cache = { sig, L };
+  return md.cache;
+}
+const MD_MIN = 0.8;
+function mdMember(s, d, pct) {
+  const k = movedKey(s, d), orig = textKey(s);
+  return `<button class="mdm" data-md-open="${esc(s.id)}" data-md-key="${esc(k)}">
+    <span class="dot ${catClass(s.cat)}"></span><span class="t">${esc(s.title)}</span>
+    ${d && orig ? `<span class="ch">tocar em</span>` : ""}<span class="k">${esc(k || "")}</span>${d && orig ? `<span class="ch">(era ${esc(orig)})</span>` : ""}
+    ${pct != null ? `<span class="pct">${pct}%</span>` : ""}</button>`;
+}
+function renderMedley() {
+  const { L } = medleyData();
+  const cats = ["Animadas", "Busca", "Todas"];
+  $("mdCat").innerHTML = cats.map(c => `<button class="chip" data-md-cat="${c}" aria-pressed="${c === md.cat}">${c}</button>`).join("");
+  const pool = L.filter(x => md.cat === "Todas" || x.s.cat === md.cat);
+  if (md.song && !pool.some(x => x.s.id === md.song)) md.song = "";
+  $("mdSong").innerHTML = `<option value="">Todas as combinações</option>` + pool.map(x => `<option value="${esc(x.s.id)}"${x.s.id === md.song ? " selected" : ""}>Combina com: ${esc(x.s.title)}</option>`).join("");
+  // Uma música escolhida: as que mais combinam com ela, no tom dela
+  if (md.song) {
+    const me = pool.find(x => x.s.id === md.song);
+    const list = pool.filter(x => x !== me).map(x => ({ x, ...bestShift(me.w, x.w, me.k, x.k) })).filter(r => r.sim >= 0.6).sort((a, b) => b.sim - a.sim).slice(0, 12);
+    const main = Object.entries(me.w).sort((a, b) => b[1] - a[1]).map(([c]) => shapeName(c, textKey(me.s)));
+    $("mdCount").textContent = list.length ? `${list.length} ${list.length === 1 ? "música combina" : "músicas combinam"} com ${me.s.title}` : "";
+    $("mdList").innerHTML = list.length ? `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span></div>
+      ${mdMember(me.s, 0)}${list.map(r => mdMember(r.x.s, r.d, Math.round(r.sim * 100))).join("")}</div>`
+      : `<div class="list"><div class="empty">Nenhuma música com acordes parecidos.</div></div>`;
+    return;
+  }
+  // Grupos: cada música entra num grupo só, com quem combina com todo mundo do grupo
+  const n = pool.length, best = pool.map(() => []);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) best[i][j] = bestShift(pool[i].w, pool[j].w, pool[i].k, pool[j].k);
+  const left = new Set(pool.map((_, i) => i)), groups = [];
+  while (true) {
+    let seed = -1, deg = 0;
+    left.forEach(i => { let c = 0; left.forEach(j => { if (j !== i && best[i][j].sim >= MD_MIN) c++; }); if (c > deg) { deg = c; seed = i; } });
+    if (seed < 0) break;
+    const cand = [...left].filter(j => j !== seed && best[seed][j].sim >= MD_MIN).sort((a, b) => best[seed][b].sim - best[seed][a].sim);
+    const g = [seed];
+    cand.forEach(j => {
+      // Mesmo deslocamento em relação à 1ª música, para todas ficarem num tom só
+      if (g.every(i => i === seed || (best[i][j].sim >= MD_MIN * 0.95 && ((best[seed][j].d - best[seed][i].d + 12) % 12) === best[i][j].d))) g.push(j);
+    });
+    if (g.length < 2) { left.delete(seed); continue; }
+    g.forEach(i => left.delete(i));
+    groups.push(g);
+  }
+  $("mdCount").textContent = groups.length ? `${groups.length} ${groups.length === 1 ? "grupo" : "grupos"} de músicas que combinam` : "";
+  $("mdList").innerHTML = groups.length ? groups.map(g => {
+    const seed = pool[g[0]], key = textKey(seed.s);
+    const main = Object.entries(seed.w).sort((a, b) => b[1] - a[1]).map(([c]) => shapeName(c, key));
+    return `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span><span class="pct">${g.length} músicas</span></div>
+      ${g.map((i, x) => mdMember(pool[i].s, x ? best[g[0]][i].d : 0)).join("")}</div>`;
+  }).join("") : `<div class="list"><div class="empty">Nenhum grupo encontrado.</div></div>`;
+}
+$("mdSong").addEventListener("change", (e) => { md.song = e.target.value; renderMedley(); });
+
+/* ============================================================
    NAVEGAÇÃO E EVENTOS
    ============================================================ */
-const TABS = ["repertorio", "musicas", "campo", "afinador"];
+const TABS = ["repertorio", "musicas", "medley", "campo", "afinador"];
 function route() {
   const h = location.hash.slice(1);
   const tab = TABS.includes(h) ? h : "repertorio";
@@ -2258,10 +2379,12 @@ function route() {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   if (tab !== "afinador" && mic.on) stopMic();
+  if (tab === "medley") renderMedley();
 }
 function renderAll() {
   renderSetlist();
   renderLibrary();
+  if (!$("tab-medley").hidden) renderMedley();
   if (!$("ov").hidden && view.id && $("ov").querySelector("[data-copy-sheet], .keybar")) renderSongView();
 }
 
@@ -2280,6 +2403,8 @@ document.addEventListener("click", (e) => {
     const el = document.querySelector(`[data-lib-open="${CSS.escape(d.libOpen)}"]`); if (el) el.scrollIntoView({ block: "nearest" });
   }
   else if (d.pasteMode != null) openPasteMode();
+  else if (d.mdCat) { md.cat = d.mdCat; md.song = ""; renderMedley(); }
+  else if (d.mdOpen) { openSong(d.mdOpen); if (d.mdKey) { view.key = d.mdKey; renderSongView(); } }
   else if (d.expand) { ui.open.has(d.expand) ? ui.open.delete(d.expand) : ui.open.add(d.expand); renderAll(); }
   else if (d.close != null) closeOv();
   else if (d.edit) openEditor(d.edit);
