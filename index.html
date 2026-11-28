@@ -506,6 +506,9 @@ function dedupParts(text) {
   });
   return out.map(b => b.join("\n")).join("\n\n").replace(/(^|\n)(\[[^\]\n]+\][^\n]*)\n\n/g, "$1$2\n");
 }
+// Tira a linha "Tom: G" da letra (o tom já aparece no app). O aviso de capotraste continua.
+const KEY_LINE_RE = /^\s*tom\s*:.*$/i;
+function stripKeyLines(t) { return t && !/^\s*capo(traste)?\s*:/im.test(t) ? t.split("\n").filter(l => !KEY_LINE_RE.test(l)).join("\n").replace(/^\s*\n+/, "") : t; }
 function cleanPaste(t) { return stripHeader((t || "").replace(/[\u200b\u200c\u200d\u2060\ufeff]/g, "").replace(/\u00a0/g, " ")); }
 // Tira o cabeçalho do Cifra Club (nome da música e artista antes da linha "Tom:")
 function stripHeader(t) {
@@ -521,6 +524,7 @@ function renderText(text, delta, flats, aligned) {
   const html = [], plain = [];
   cleanPaste(text).split("\n").forEach(line => {
     const t = line.trim();
+    if (KEY_LINE_RE.test(t) && !/capo(traste)?\s*:/i.test(text)) return;
     // "[Refrão] (2x)" ou partes sem colchete, como "Intro: G D" ou "Refrão (2x)"
     let sec = t.match(/^\[(.+?)\]\s*(.*)$/);
     // Também "(Intro)", "(Refrão 2x)", "(BATERIA)" e a linha "Tom: G"
@@ -1416,7 +1420,7 @@ function saveSong(song) {
                  status: song.status || "sequencia", sheet: song.sheet || "", note: song.note || "",
                  photo: !!(song.photo || (getSong(song.id) || {}).photo),
                  photoFirst: !!song.photoFirst,
-                 full: dedupParts(cleanPaste(song.full)), updatedAt: Date.now() };
+                 full: stripKeyLines(dedupParts(cleanPaste(song.full))), updatedAt: Date.now() };
   state.overrides[song.id] = body;
   persistLocal();
   if (state.db) queueWrite(() => state.db.collection("songs").doc(song.id).set(body));
