@@ -130,13 +130,27 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 .md .mdm .t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .md .mdm .k { font-size: 13px; font-weight: 700; }
 .md .mdm .ch { font-size: 12px; color: var(--muted); }
+.mdtitle { margin: 18px 0 4px; font-size: 17px; }
+.mb .mbrow { display: flex; align-items: center; gap: 4px; padding-right: 6px; }
+.mb .mbrow .mdm { flex: 1; min-width: 0; flex-wrap: wrap; row-gap: 2px; }
+.mb .mbrow .mdm .t { flex: 1 1 calc(100% - 20px); }
+.mb .mbrow .mdm .k { margin-left: 17px; }
+.mb .mbrow .iconbtn { width: 34px; height: 34px; }
+.mb .mbset { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin: 6px 0 4px; }
+.mb .mbset select { width: 100%; }
+.mb .mbact { margin-top: 10px; gap: 8px; flex-wrap: wrap; }
 .md .mdh { flex-wrap: wrap; align-items: center; }
 .md .mdh .btn { margin-left: auto; }
 /* Linhas alternadas: uma clara, outra lilás, para não confundir uma música com a de baixo */
 .md .mdm { padding-left: 8px; padding-right: 8px; border-radius: 8px; }
-.md .mdm:nth-of-type(even) { background: rgba(122, 44, 240, 0.08); }
+/* Cada música do medley (nome + cifra aberta) numa cor: rosa, lilás, rosa, lilás... */
+.md .mdi { border-radius: 10px; margin-top: 6px; border: 2px solid transparent; }
+.md .mdi.z0 { background: rgba(197, 27, 245, 0.09); border-color: rgba(197, 27, 245, 0.35); }
+.md .mdi.z1 { background: rgba(90, 53, 232, 0.11); border-color: rgba(90, 53, 232, 0.4); }
+.md .mdi .mdm { border-top: 0; }
+.md .mdi .card { background: transparent; border-color: transparent; box-shadow: none; }
 .md .mdm .chev { color: var(--muted); font-size: 12px; }
-.md .mdcard { margin: 0 -4px 10px; }
+.md .mdcard { margin: 0 4px 8px; }
 .md .mdcard .card { margin: 0; }
 .md .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: var(--line); }
 .md .dot.c-animadas { background: #d01fd8; } .md .dot.c-busca { background: #5a35e8; }
@@ -305,6 +319,8 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
   <!-- MEDLEY -->
   <section id="tab-medley" hidden>
     <h2>Medley</h2>
+    <div id="mdBuild"></div>
+    <h3 class="mdtitle">Sugestões</h3>
     <p class="sub">Músicas com praticamente os mesmos acordes, que dá para emendar uma na outra. Toque no nome para abrir a cifra.</p>
     <div class="chips" id="mdCat"></div>
     <select id="mdSong" aria-label="Combina com qual música?"></select>
@@ -2322,20 +2338,75 @@ function medleyData() {
   return md.cache;
 }
 const MD_MIN = 0.8;
-function mdMember(s, d, pct) {
+function mdMember(s, d, pct, idx) {
   const k = movedKey(s, d), orig = textKey(s);
   const open = md.open.has(s.id);
-  return `<button class="mdm" data-md-open="${esc(s.id)}" data-md-key="${esc(k)}" aria-expanded="${open}">
+  return `<div class="mdi z${(idx || 0) % 2}"><button class="mdm" data-md-open="${esc(s.id)}" data-md-key="${esc(k)}" aria-expanded="${open}">
     <span class="dot ${catClass(s.cat)}"></span><span class="t">${esc(s.title)}</span>
     ${d && orig ? `<span class="ch">tocar em</span>` : ""}<span class="k">${esc(k || "")}</span>${d && orig ? `<span class="ch">(era ${esc(orig)})</span>` : ""}
     ${pct != null ? `<span class="pct">${pct}%</span>` : ""}<span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span></button>
-    ${open ? `<div class="mdcard">${songCard(s, { key: cardKey({ song: s.id }) })}</div>` : ""}`;
+    ${open ? `<div class="mdcard">${songCard(s, { key: cardKey({ song: s.id }) })}</div>` : ""}</div>`;
+}
+// ---------- Montar medley: a pessoa escolhe as músicas e o tom ----------
+const mb = lsGet("fju.medley", { key: "", items: [] });
+function saveMb() { lsSet("fju.medley", mb); }
+// Tom de cada música no medley. Música menor num medley maior vai para o relativo (C → Am) e vice-versa.
+function mbKeyFor(s) {
+  const K = parseKey(mb.key), S = parseKey(textKey(s));
+  if (!K) return textKey(s);
+  if (!S || S.minor === K.minor) return mb.key;
+  return S.minor ? keyName(K.pc + 9, true) : keyName(K.pc + 3, false);
+}
+function mbApplyKeys() { mb.items.forEach(id => { const s = getSong(id); if (s) ui.keys[id] = mbKeyFor(s); }); }
+function renderBuilder() {
+  const songs = allSongs();
+  mb.items = mb.items.filter(id => getSong(id));
+  mb.items.forEach(id => { if (!ui.keys[id]) ui.keys[id] = mbKeyFor(getSong(id)); });
+  const first = mb.items.length ? getSong(mb.items[0]) : null, fw = first && chordProfile(first);
+  const keys = [...MAJOR_KEYS, ...MINOR_KEYS];
+  const rows = mb.items.map((id, i) => {
+    const s = getSong(id), k = mbKeyFor(s), open = md.open.has(id), orig = textKey(s);
+    let pct = "";
+    if (i && fw) { const w = chordProfile(s); if (w) pct = Math.round(bestShift(fw, w, mbKeyFor(first), k).sim * 100) + "%"; }
+    return `<div class="mdi z${i % 2}"><div class="mbrow">
+      <button class="mdm" data-md-open="${esc(id)}" data-md-key="${esc(k)}" aria-expanded="${open}">
+        <span class="dot ${catClass(s.cat)}"></span><span class="t">${i + 1}. ${esc(s.title)}</span>
+        <span class="k">${esc(k)}</span>${orig && orig !== k ? `<span class="ch">(era ${esc(orig)})</span>` : ""}
+        ${pct ? `<span class="pct" title="acordes parecidos com a 1ª">${pct}</span>` : ""}<span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span></button>
+      <button class="iconbtn" data-mb-up="${i}" aria-label="Subir" ${i === 0 ? "disabled" : ""}>↑</button>
+      <button class="iconbtn" data-mb-down="${i}" aria-label="Descer" ${i === mb.items.length - 1 ? "disabled" : ""}>↓</button>
+      <button class="iconbtn" data-mb-rm="${i}" aria-label="Tirar do medley">✕</button>
+    </div>${open ? `<div class="mdcard">${songCard(s, { key: cardKey({ song: id }) })}</div>` : ""}</div>`;
+  }).join("");
+  $("mdBuild").innerHTML = `<div class="md mb">
+    <div class="mdh"><span class="mdc">Montar medley</span>${mb.items.length ? allBtn(mb.items, "b") : ""}</div>
+    <div class="mbset">
+      <label class="label" for="mbKey">Tom</label>
+      <select id="mbKey"><option value="">Cada uma no seu tom</option>${keys.map(k => `<option${k === mb.key ? " selected" : ""}>${k}</option>`).join("")}</select>
+      <label class="label" for="mbAdd">Música</label>
+      <select id="mbAdd"><option value="">+ Adicionar música…</option>${songs.filter(x => !mb.items.includes(x.id)).map(x => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join("")}</select>
+    </div>
+    ${rows || `<p class="help">Escolha o tom e vá adicionando as músicas. Todas aparecem no mesmo tom, na ordem que você montar.</p>`}
+    ${mb.items.length ? `<div class="row mbact">
+      <button class="btn small primary" id="mbSet">Pôr no repertório</button>
+      <button class="btn small" id="mbCopy">Copiar</button>
+      <button class="btn small ghost danger" id="mbClear">Limpar</button></div>` : ""}
+  </div>`;
+  $("mbKey").onchange = e => { mb.key = e.target.value; mbApplyKeys(); saveMb(); renderMedley(); };
+  $("mbAdd").onchange = e => { const id = e.target.value; if (!id) return; mb.items.push(id); ui.keys[id] = mbKeyFor(getSong(id)); saveMb(); renderMedley(); };
+  if ($("mbSet")) $("mbSet").onclick = () => {
+    mb.items.forEach(id => { if (!inSetlist(id)) toggleInSet(id); else { const it = state.setlist.items.find(x => x.id === id); it.key = mbKeyFor(getSong(id)); } });
+    saveSetlist(); toast("Medley colocado no repertório"); renderMedley();
+  };
+  if ($("mbCopy")) $("mbCopy").onclick = () => copyText("Medley" + (mb.key ? ` (Tom ${mb.key})` : "") + "\n" + mb.items.map(id => { const x = getSong(id); return `- ${x.title} (${mbKeyFor(x)})`; }).join("\n"), "Medley copiado");
+  if ($("mbClear")) $("mbClear").onclick = () => { mb.items.forEach(id => md.open.delete(id)); mb.items = []; saveMb(); renderMedley(); };
 }
 function allBtn(ids, gi) {
   const all = ids.every(id => md.open.has(id));
   return `<button class="btn small" data-md-all="${gi}">${all ? "Fechar todas" : "Abrir todas"}</button>`;
 }
 function renderMedley() {
+  renderBuilder();
   const { L } = medleyData();
   const cats = ["Animadas", "Busca", "Todas"];
   $("mdCat").innerHTML = cats.map(c => `<button class="chip" data-md-cat="${c}" aria-pressed="${c === md.cat}">${c}</button>`).join("");
@@ -2349,7 +2420,7 @@ function renderMedley() {
     const main = Object.entries(me.w).sort((a, b) => b[1] - a[1]).map(([c]) => shapeName(c, textKey(me.s)));
     $("mdCount").textContent = list.length ? `${list.length} ${list.length === 1 ? "música combina" : "músicas combinam"} com ${me.s.title}` : "";
     $("mdList").innerHTML = list.length ? `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span>${allBtn([me.s.id, ...list.map(r => r.x.s.id)], 0)}</div>
-      ${mdMember(me.s, 0)}${list.map(r => mdMember(r.x.s, r.d, Math.round(r.sim * 100))).join("")}</div>`
+      ${mdMember(me.s, 0, null, 0)}${list.map((r, n) => mdMember(r.x.s, r.d, Math.round(r.sim * 100), n + 1)).join("")}</div>`
       : `<div class="list"><div class="empty">Nenhuma música com acordes parecidos.</div></div>`;
     return;
   }
@@ -2376,7 +2447,7 @@ function renderMedley() {
     const seed = pool[g[0]], key = textKey(seed.s);
     const main = Object.entries(seed.w).sort((a, b) => b[1] - a[1]).map(([c]) => shapeName(c, key));
     return `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span><span class="pct">${g.length} músicas</span>${allBtn(g.map(i => pool[i].s.id), gi)}</div>
-      ${g.map((i, x) => mdMember(pool[i].s, x ? best[g[0]][i].d : 0)).join("")}</div>`;
+      ${g.map((i, x) => mdMember(pool[i].s, x ? best[g[0]][i].d : 0, null, x)).join("")}</div>`;
   }).join("") : `<div class="list"><div class="empty">Nenhum grupo encontrado.</div></div>`;
 }
 $("mdSong").addEventListener("change", (e) => { md.song = e.target.value; renderMedley(); });
@@ -2423,8 +2494,13 @@ document.addEventListener("click", (e) => {
     const allOpen = btns.every(b => md.open.has(b.dataset.mdOpen));
     btns.forEach(b => { if (allOpen) md.open.delete(b.dataset.mdOpen); else { md.open.add(b.dataset.mdOpen); if (b.dataset.mdKey) ui.keys[b.dataset.mdOpen] = b.dataset.mdKey; } });
     renderMedley();
-    const g = document.querySelectorAll(".md")[+d.mdAll]; if (g) g.scrollIntoView({ block: "start" });
+    const g = d.mdAll === "b" ? document.querySelector(".mb") : document.querySelectorAll("#mdList .md")[+d.mdAll]; if (g) g.scrollIntoView({ block: "start" });
   }
+  else if (d.mbUp != null || d.mbDown != null) {
+    const i = d.mbUp != null ? +d.mbUp : +d.mbDown, j = d.mbUp != null ? i - 1 : i + 1;
+    [mb.items[i], mb.items[j]] = [mb.items[j], mb.items[i]]; saveMb(); renderMedley();
+  }
+  else if (d.mbRm != null) { md.open.delete(mb.items[+d.mbRm]); mb.items.splice(+d.mbRm, 1); saveMb(); renderMedley(); }
   else if (d.mdCat) { md.cat = d.mdCat; md.song = ""; renderMedley(); }
   else if (d.mdOpen) {
     // Abre a cifra ali mesmo, já no tom do medley
