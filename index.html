@@ -1680,6 +1680,20 @@ function renderLibrary() {
     const hay = slug(`${s.title} ${s.artist} ${s.cat} ${s.note} ${s.full || ""}`).replace(/-/g, " ") + " " + (s.sheet || "").toLowerCase();
     return q.split(" ").every(w => hay.includes(w));
   });
+  // Ordem: nome igual ao digitado, nome que começa assim, nome que contém, artista, e só depois quem tem na letra
+  if (q) {
+    const norm = x => slug(x || "").replace(/-/g, " ");
+    const score = s => {
+      const t = norm(s.title), ws = q.split(" ");
+      if (t === q) return 0;
+      if (t.startsWith(q)) return 1;
+      if (t.includes(q)) return 2;
+      if (ws.every(w => t.includes(w))) return 3;
+      if (ws.every(w => (t + " " + norm(s.artist)).includes(w))) return 4;
+      return 5;
+    };
+    list.sort((a, b) => score(a) - score(b) || a.title.localeCompare(b.title, "pt"));
+  }
   $("libCount").textContent = `${list.length} ${list.length === 1 ? "música" : "músicas"} · toque no nome para ver a cifra`;
   if (!list.length) { $("libList").innerHTML = `<div class="list"><div class="empty">Nada encontrado. Que tal cadastrar? <button class="btn small" data-add-title="${esc(ui.q)}">+ Nova música</button></div></div>`; return; }
   // Só os nomes; a cifra e a letra abrem ao tocar
