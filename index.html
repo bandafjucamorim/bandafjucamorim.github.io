@@ -130,6 +130,11 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 .md .mdm .t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .md .mdm .k { font-size: 13px; font-weight: 700; }
 .md .mdm .ch { font-size: 12px; color: var(--muted); }
+.md .mdh { flex-wrap: wrap; align-items: center; }
+.md .mdh .btn { margin-left: auto; }
+/* Linhas alternadas: uma clara, outra lilás, para não confundir uma música com a de baixo */
+.md .mdm { padding-left: 8px; padding-right: 8px; border-radius: 8px; }
+.md .mdm:nth-of-type(even) { background: rgba(122, 44, 240, 0.08); }
 .md .mdm .chev { color: var(--muted); font-size: 12px; }
 .md .mdcard { margin: 0 -4px 10px; }
 .md .mdcard .card { margin: 0; }
@@ -2277,7 +2282,7 @@ function inClaude() { return !!(window.claude && window.claude.use); }
 /* ============================================================
    ABA: MEDLEY (músicas com praticamente os mesmos acordes)
    ============================================================ */
-const md = { cat: "Animadas", song: "", cache: null, open: null }; // open: música aberta dentro do medley
+const md = { cat: "Animadas", song: "", cache: null, open: new Set() }; // open: músicas abertas dentro do medley (várias ao mesmo tempo)
 // Peso de cada acorde na música (só acordes simples: tom + menor). Acorde que quase não aparece fica de fora.
 function chordProfile(s) {
   const c = chordShapes(s.full || s.sheet); if (c.length < 6) return null;
@@ -2319,12 +2324,16 @@ function medleyData() {
 const MD_MIN = 0.8;
 function mdMember(s, d, pct) {
   const k = movedKey(s, d), orig = textKey(s);
-  const open = md.open === s.id;
+  const open = md.open.has(s.id);
   return `<button class="mdm" data-md-open="${esc(s.id)}" data-md-key="${esc(k)}" aria-expanded="${open}">
     <span class="dot ${catClass(s.cat)}"></span><span class="t">${esc(s.title)}</span>
     ${d && orig ? `<span class="ch">tocar em</span>` : ""}<span class="k">${esc(k || "")}</span>${d && orig ? `<span class="ch">(era ${esc(orig)})</span>` : ""}
     ${pct != null ? `<span class="pct">${pct}%</span>` : ""}<span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span></button>
     ${open ? `<div class="mdcard">${songCard(s, { key: cardKey({ song: s.id }) })}</div>` : ""}`;
+}
+function allBtn(ids, gi) {
+  const all = ids.every(id => md.open.has(id));
+  return `<button class="btn small" data-md-all="${gi}">${all ? "Fechar todas" : "Abrir todas"}</button>`;
 }
 function renderMedley() {
   const { L } = medleyData();
@@ -2339,7 +2348,7 @@ function renderMedley() {
     const list = pool.filter(x => x !== me).map(x => ({ x, ...bestShift(me.w, x.w, me.k, x.k) })).filter(r => r.sim >= 0.6).sort((a, b) => b.sim - a.sim).slice(0, 12);
     const main = Object.entries(me.w).sort((a, b) => b[1] - a[1]).map(([c]) => shapeName(c, textKey(me.s)));
     $("mdCount").textContent = list.length ? `${list.length} ${list.length === 1 ? "música combina" : "músicas combinam"} com ${me.s.title}` : "";
-    $("mdList").innerHTML = list.length ? `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span></div>
+    $("mdList").innerHTML = list.length ? `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span>${allBtn([me.s.id, ...list.map(r => r.x.s.id)], 0)}</div>
       ${mdMember(me.s, 0)}${list.map(r => mdMember(r.x.s, r.d, Math.round(r.sim * 100))).join("")}</div>`
       : `<div class="list"><div class="empty">Nenhuma música com acordes parecidos.</div></div>`;
     return;
@@ -2363,10 +2372,10 @@ function renderMedley() {
     groups.push(g);
   }
   $("mdCount").textContent = groups.length ? `${groups.length} ${groups.length === 1 ? "grupo" : "grupos"} de músicas que combinam` : "";
-  $("mdList").innerHTML = groups.length ? groups.map(g => {
+  $("mdList").innerHTML = groups.length ? groups.map((g, gi) => {
     const seed = pool[g[0]], key = textKey(seed.s);
     const main = Object.entries(seed.w).sort((a, b) => b[1] - a[1]).map(([c]) => shapeName(c, key));
-    return `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span><span class="pct">${g.length} músicas</span></div>
+    return `<div class="md"><div class="mdh"><span class="mdc">${esc(main.join(" · "))}</span><span class="pct">${g.length} músicas</span>${allBtn(g.map(i => pool[i].s.id), gi)}</div>
       ${g.map((i, x) => mdMember(pool[i].s, x ? best[g[0]][i].d : 0)).join("")}</div>`;
   }).join("") : `<div class="list"><div class="empty">Nenhum grupo encontrado.</div></div>`;
 }
@@ -2408,11 +2417,19 @@ document.addEventListener("click", (e) => {
     const el = document.querySelector(`[data-lib-open="${CSS.escape(d.libOpen)}"]`); if (el) el.scrollIntoView({ block: "nearest" });
   }
   else if (d.pasteMode != null) openPasteMode();
+  else if (d.mdAll) {
+    // Abre (ou fecha) todas as cifras do grupo, cada uma no tom do medley
+    const btns = [...t.closest(".md").querySelectorAll("[data-md-open]")];
+    const allOpen = btns.every(b => md.open.has(b.dataset.mdOpen));
+    btns.forEach(b => { if (allOpen) md.open.delete(b.dataset.mdOpen); else { md.open.add(b.dataset.mdOpen); if (b.dataset.mdKey) ui.keys[b.dataset.mdOpen] = b.dataset.mdKey; } });
+    renderMedley();
+    const g = document.querySelectorAll(".md")[+d.mdAll]; if (g) g.scrollIntoView({ block: "start" });
+  }
   else if (d.mdCat) { md.cat = d.mdCat; md.song = ""; renderMedley(); }
   else if (d.mdOpen) {
     // Abre a cifra ali mesmo, já no tom do medley
-    md.open = md.open === d.mdOpen ? null : d.mdOpen;
-    if (md.open && d.mdKey) ui.keys[md.open] = d.mdKey;
+    if (md.open.has(d.mdOpen)) md.open.delete(d.mdOpen);
+    else { md.open.add(d.mdOpen); if (d.mdKey) ui.keys[d.mdOpen] = d.mdKey; }
     renderMedley();
     const el = document.querySelector(`[data-md-open="${CSS.escape(d.mdOpen)}"]`); if (el) el.scrollIntoView({ block: "nearest" });
   }
