@@ -472,7 +472,7 @@ function chordLine(line, delta, flats, aligned) {
 // Tira caracteres invisíveis que vêm junto quando se copia do site (eles impediam o acorde de ficar laranja)
 function catClass(c) { const k = slug(c || ""); return k === "animadas" ? "c-animadas" : k === "busca" ? "c-busca" : ""; }
 // Tira partes repetidas da letra colada: fica só a primeira vez de cada parte
-// (sai a parte cujas linhas já apareceram, ou a variação de uma parte já mostrada que repete 75% ou mais)
+// (só sai a parte em que todas as linhas já apareceram iguais antes)
 function dedupParts(text) {
   if (!text) return text;
   const isLbl = l => { const t = l.trim(); if (/^\[[^\]]+\]\s*(\(.*?\))?\s*$/.test(t)) return true; const inner = t.match(/^\((.+)\)$/); return SECTION_RE.test(t) || !!(inner && SECTION_RE.test(inner[1].trim())); };
@@ -484,7 +484,7 @@ function dedupParts(text) {
     cur.push(l);
   });
   if (cur.length) blocks.push(cur);
-  const seenKey = new Set(), seenLyr = new Set(), seenBase = new Set(), keep = [];
+  const seenKey = new Set(), seenLyr = new Set(), keep = [];
   blocks.forEach(b => {
     const body = b.filter(l => !isLbl(l));
     const lyr = [...new Set(body.filter(l => !isChordLine(l) && !/^\s*tom\s*:/i.test(l)).map(nl).filter(Boolean))];
@@ -492,11 +492,8 @@ function dedupParts(text) {
     if (!lyr.length && !hasChords) { keep.push(b); return; }
     const key = body.map(nl).join(" ");
     if (seenKey.has(key)) return;
-    const rep = lyr.length ? lyr.filter(x => seenLyr.has(x)).length / lyr.length : 0;
-    // tudo já apareceu antes, ou é uma variação de uma parte que já teve (ex.: "Refrão 2", "Refrão final")
-    const base = b.filter(isLbl).map(l => nl(l.replace(/\(.*?\)|\d+\s*x|\d+|final/gi, ""))).find(Boolean);
-    if (rep === 1 || (rep >= 0.75 && base && seenBase.has(base))) return;
-    if (base) seenBase.add(base);
+    // Só sai se TODAS as linhas da letra já apareceram iguais antes (uma palavra diferente já mantém a parte)
+    if (lyr.length && lyr.every(x => seenLyr.has(x))) return;
     seenKey.add(key); lyr.forEach(x => seenLyr.add(x)); keep.push(b);
   });
   const lk = l => nl(l.replace(/\(.*?\)|\d+\s*x/gi, ""));
