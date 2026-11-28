@@ -254,9 +254,24 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
 .field { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .deg { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 2px; }
 .deg.main { border-color: var(--chord); }
+.deg { border-top-width: 5px; }
+.deg.f-casa { border-top-color: #4ade80; } .deg.f-prep { border-top-color: #a996ff; } .deg.f-perg { border-top-color: #ff6b6b; }
+.deg .play, .hfrow .play { justify-self: start; margin-top: 4px; }
+.role { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: #140a20; white-space: nowrap; }
+.r-casa { background: #4ade80; } .r-prep { background: #a996ff; } .r-perg { background: #ff6b6b; }
+.howto { background: var(--surface-2); border-radius: var(--radius); padding: 12px; font-size: 14px; line-height: 1.6; margin: 0 0 12px; }
+.hfbox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-top: 12px; }
+.hfbox h3 { margin: 0 0 4px; font-size: 16px; }
+.hfbox p { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
+.hfrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.hfrow .ch { font-family: var(--font-mono); font-weight: 700; font-size: 20px; color: var(--chord); }
+.hfrow .arrow { color: var(--muted); }
+.hfrow .play { margin: 0 0 0 auto; }
+.path { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 22px; font-weight: 700; color: var(--chord); margin: 4px 0 8px; }
+.path i { font-style: normal; color: var(--muted); font-size: 16px; }
 .deg .rn { font-family: var(--font-display); font-weight: 600; font-size: 14px; color: var(--muted); }
 .deg .tri { font-family: var(--font-mono); font-weight: 700; font-size: 24px; color: var(--chord); }
-.deg .sev { font-family: var(--font-mono); font-size: 14px; }
+.deg .sev { font-size: 12.5px; color: var(--muted); }
 .deg .fn { font-size: 12px; color: var(--muted); }
 .scale { font-family: var(--font-mono); font-size: 15px; margin: 6px 0 14px; display: flex; gap: 10px; flex-wrap: wrap; }
 .legend { font-size: 13px; color: var(--muted); margin-top: 10px; }
@@ -358,7 +373,7 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
   <!-- CAMPO HARMÔNICO -->
   <section id="tab-campo" hidden>
     <h2>Campo harmônico</h2>
-    <p class="sub">Escolha o tom e veja os acordes que “cabem” nele. Ótimo para tirar música de ouvido.</p>
+    <p class="sub">Escolha o tom e veja os acordes que combinam com ele. Ótimo para tirar música de ouvido.</p>
     <div class="row">
       <select id="hfKey" aria-label="Tom" style="width:auto"></select>
       <div class="chips" style="margin:0" id="hfMode">
@@ -368,7 +383,14 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
     </div>
     <div class="label" style="margin-top:14px">Notas da escala</div>
     <div class="scale" id="hfScale"></div>
+    <div class="howto">
+      <b>Como funciona:</b> os acordes conversam. Tem o acorde <span class="role r-casa">Casa</span>, onde a música descansa e costuma terminar.
+      Tem o de <span class="role r-prep">Preparação</span>, que sai de casa. E tem o de <span class="role r-perg">Pergunta</span>, que deixa
+      um suspense e "pede" pra voltar pra casa. Toque em ▶ para ouvir.
+    </div>
     <div class="field" id="hfField"></div>
+    <div id="hfPath"></div>
+    <div id="hfBorrow"></div>
     <p class="legend" id="hfLegend"></p>
   </section>
 
@@ -2135,31 +2157,57 @@ function renderField() {
     tri: ["m", "°", "", "m", "m", "", ""],
     sev: ["m7", "m7(b5)", "7M", "m7", "m7", "7M", "7"],
     fn:  ["Tônica", "Subdominante", "Relativo maior", "Subdominante", "Dominante (fraca)", "Subdominante", "Dominante"],
+    role: ["casa", "prep", "casa", "prep", "perg", "prep", "perg"],
+    tip: ["A casa. A música começa e termina aqui.", "Sai de casa.", "Uma casa mais alegre.", "Sai de casa, muito usado.", "Pergunta fraquinha.", "Sai de casa, bem emotivo.", "Pergunta que volta pra casa."],
     main: [0, 3, 5, 6]
   } : {
     rn:  ["I", "ii", "iii", "IV", "V", "vi", "vii°"],
     tri: ["", "m", "m", "", "", "m", "°"],
     sev: ["7M", "m7", "m7", "7M", "7", "m7", "m7(b5)"],
     fn:  ["Tônica", "Subdominante", "Tônica", "Subdominante", "Dominante", "Relativo menor", "Dominante"],
+    role: ["casa", "prep", "casa", "prep", "perg", "casa", "perg"],
+    tip: ["A casa. A música começa e termina aqui.", "Sai de casa, leve.", "Parecido com a casa, mais suave.", "Sai de casa. Muito usado.", "A grande pergunta. Pede pra voltar pra casa.", "Casa triste (o tom menor irmão).", "Pergunta, mas quase não se usa."],
     main: [0, 3, 4, 5]
   };
+  const RN = { casa: "Casa", prep: "Preparação", perg: "Pergunta" };
   let html = notes.map((n, i) => `
-    <div class="deg ${D.main.includes(i) ? "main" : ""}">
-      <span class="rn">${D.rn[i]}</span>
+    <div class="deg f-${D.role[i]} ${D.main.includes(i) ? "main" : ""}">
+      <span><span class="role r-${D.role[i]}">${RN[D.role[i]]}</span></span>
       <span class="tri">${n.name}${D.tri[i]}</span>
-      <span class="sev">${n.name}${D.sev[i]}</span>
-      <span class="fn">${D.fn[i]}</span>
+      <span class="fn">${D.tip[i]}</span>
+      <span class="sev">Com sétima: ${n.name}${D.sev[i]} · grau ${D.rn[i]}</span>
+      ${D.tri[i] === "°" ? "" : `<button class="btn small play" data-hear="${n.pc}|${D.tri[i] === "m" ? "m" : ""}">▶ Ouvir</button>`}
     </div>`).join("");
   if (minor) {
     // V maior (vem da escala menor harmônica): muito usado em louvor, ex.: E7 em Lá menor
     const v = spellScale(rootName, [0, 2, 4, 5, 7, 9, 11])[4].name;
-    html += `<div class="deg main"><span class="rn">V (empréstimo)</span><span class="tri">${v}</span><span class="sev">${v}7</span><span class="fn">Dominante forte</span></div>`;
+    const vpc = (hf.pc + 7) % 12;
+    html += `<div class="deg f-perg main"><span><span class="role r-perg">Pergunta forte</span></span><span class="tri">${v}</span><span class="fn">A pergunta mais forte do tom menor. Muito usada em louvor.</span><span class="sev">Com sétima: ${v}7 · grau V</span><button class="btn small play" data-hear="${vpc}|7">▶ Ouvir</button></div>`;
   }
   $("hfField").innerHTML = html;
+  // Caminho clássico: casa → preparação → pergunta → casa
+  const nm = i => notes[i].name + D.tri[i];
+  const vName = minor ? spellScale(rootName, [0, 2, 4, 5, 7, 9, 11])[4].name : notes[4].name;
+  const path = [[0, nm(0)], [3, nm(3)], [4, vName], [0, nm(0)]];
+  const pathData = path.map(([i, c], k) => `${notes[i].pc}|${k === 2 ? "7" : D.tri[i] === "m" ? "m" : ""}`).join(",");
+  $("hfPath").innerHTML = `<div class="hfbox"><h3>Experimente esta sequência</h3>
+    <p>Casa → Preparação → Pergunta → Casa. É o "caminho" de muitas músicas. Repare como o ${esc(vName)} deixa um suspense e o ${esc(nm(0))} resolve.</p>
+    <div class="path">${path.map(([i, c]) => esc(c)).join(" <i>→</i> ")}</div>
+    <button class="btn small primary play" data-hear-seq="${pathData}">▶ Ouvir a sequência</button></div>`;
+  // Perguntas emprestadas: o acorde maior com sétima que fica 5 notas acima de cada acorde e "puxa" para ele
+  const flats = prefersFlats(hf.pc, minor);
+  const targets = minor ? [2, 3, 5, 6] : [1, 2, 3, 5];
+  const rows = targets.map(i => {
+    const tpc = notes[i].pc, dpc = (tpc + 7) % 12, dn = (flats ? FLATS : SHARPS)[dpc] + "7";
+    return `<div class="hfrow"><span class="role r-perg">Pergunta</span><span class="ch">${esc(dn)}</span><span class="arrow">→</span><span class="ch">${esc(nm(i))}</span><span class="role r-casa">Resposta</span>
+      <button class="btn small play" data-hear-seq="${dpc}|7,${tpc}|${D.tri[i] === "m" ? "m" : ""}">▶</button></div>`;
+  }).join("");
+  $("hfBorrow").innerHTML = `<div class="hfbox"><h3>Perguntas emprestadas</h3>
+    <p>São acordes "de fora" do tom que fazem uma pergunta para um acorde específico. Use logo antes do acorde da direita para dar emoção na passagem.</p>${rows}</div>`;
   const rel = minor ? MAJOR_KEYS[(hf.pc + 3) % 12] : MINOR_KEYS[(hf.pc + 9) % 12];
   $("hfLegend").innerHTML = minor
-    ? `Contorno laranja: os acordes mais comuns. O <b>V maior</b> (ex.: E em Lá menor) quase sempre aparece no lugar do v menor. Tom relativo: <b>${rel}</b> (mesmos acordes).`
-    : `Contorno laranja: os acordes mais comuns (I, IV, V e vi). Tom relativo: <b>${rel}</b> (mesmos acordes).`;
+    ? `Contorno laranja: os acordes mais usados. Tom irmão (mesmos acordes): <b>${rel}</b>.`
+    : `Contorno laranja: os 4 acordes mais usados. Tom irmão (mesmos acordes): <b>${rel}</b>.`;
 }
 
 /* ============================================================
@@ -2538,6 +2586,26 @@ function playCajon(ac) {
   };
   bass(t0); slap(t0 + 0.26); bass(t0 + 0.52); bass(t0 + 0.65); slap(t0 + 0.78);
 }
+// Toca um acorde: "pc|m" (menor), "pc|" (maior) ou "pc|7" (maior com sétima)
+function playChordAt(ac, spec, t, dur) {
+  const [pc, q] = spec.split("|"), r = 48 + +pc;
+  const notes = [r - 12, r, r + (q === "m" ? 3 : 4), r + 7].concat(q === "7" ? [r + 10] : []);
+  const out = ac.createGain(); out.gain.value = 0.16; out.connect(ac.destination);
+  notes.forEach((m, i) => {
+    const f = 440 * Math.pow(2, (m - 69) / 12);
+    [[1, 1], [2, 0.3], [3, 0.1]].forEach(([h, a]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = f * h;
+      g.gain.setValueAtTime(0, t + i * 0.01); g.gain.linearRampToValueAtTime(a * (i ? 1 : 0.8), t + i * 0.01 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(out); o.start(t + i * 0.01); o.stop(t + dur + 0.05);
+    });
+  });
+}
+function hear(specs) {
+  try { const ac = sfxCtx(), t = ac.currentTime + 0.03; specs.forEach((sp, k) => playChordAt(ac, sp, t + k * 0.9, k === specs.length - 1 ? 2 : 1)); }
+  catch (e) { toast("Este aparelho não conseguiu tocar o som."); }
+}
 function playInstrument(btn) {
   try {
     const ac = sfxCtx();
@@ -2571,6 +2639,8 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button, a"); if (!t) return;
   const d = t.dataset;
   if (d.play) playInstrument(t);
+  else if (d.hear) hear([d.hear]);
+  else if (d.hearSeq) hear(d.hearSeq.split(","));
   else if (d.open) openSong(d.open);
   else if (d.openSet != null) openSong(state.setlist.items[+d.openSet].id, +d.openSet);
   else if (d.toggle) { toggleInSet(d.toggle); if (!$("ov").hidden) renderSongView(); }
