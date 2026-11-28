@@ -266,7 +266,9 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
 .hfbox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-top: 12px; }
 .hfbox h3 { margin: 0 0 4px; font-size: 16px; }
 .hfbox p { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
-.bps { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.bps { display: grid; gap: 6px; }
+.bps .bp { padding: 6px 0; border-top: 1px solid var(--line); }
+.bps .bp:first-child { border-top: 0; }
 .bp { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-weight: 700; font-size: 20px; color: var(--chord); }
 .bp i { font-style: normal; color: var(--muted); font-size: 15px; }
 .hfrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -2185,14 +2187,14 @@ function renderField() {
   }
   $("hfField").innerHTML = html;
   const nm = i => notes[i].name + D.tri[i];
-  // Perguntas emprestadas: o acorde maior com sétima que fica 5 notas acima de cada acorde e "puxa" para ele
-  const flats = prefersFlats(hf.pc, minor);
-  const targets = minor ? [2, 3, 5, 6] : [1, 2, 3, 5];
-  const rows = targets.map(i => {
-    const tpc = notes[i].pc, dpc = (tpc + 7) % 12, dn = (flats ? FLATS : SHARPS)[dpc] + "7";
-    return `<span class="bp"><span class="ch">${esc(dn)}</span><i>→</i><span class="ch">${esc(nm(i))}</span></span>`;
-  }).join("");
-  $("hfBorrow").innerHTML = `<div class="hfbox"><h3>Perguntas emprestadas</h3><p>Toque o da esquerda antes do da direita.</p><div class="bps">${rows}</div></div>`;
+  // Sequências comuns no tom escolhido (graus a partir de 0; "V" = dominante maior no tom menor)
+  const vMaj = minor ? spellScale(rootName, [0, 2, 4, 5, 7, 9, 11])[4].name : notes[4].name;
+  const ch = g => g === "V" ? vMaj : nm(g);
+  const SEQ = minor
+    ? [[0, 5, 2, 6], [0, 3, "V", 0], [0, 6, 5, 6], [5, 6, 0], [0, 3, 5, "V"]]
+    : [[0, 4, 5, 3], [0, 3, 4, 0], [5, 3, 0, 4], [0, 5, 3, 4], [0, 3, 5, 4], [1, 4, 0]];
+  const rows = SEQ.map(q => `<div class="bp">${q.map(g => `<span class="ch">${esc(ch(g))}</span>`).join("<i>→</i>")}</div>`).join("");
+  $("hfBorrow").innerHTML = `<div class="hfbox"><h3>Sequências comuns</h3><div class="bps">${rows}</div></div>`;
   const rel = minor ? MAJOR_KEYS[(hf.pc + 3) % 12] : MINOR_KEYS[(hf.pc + 9) % 12];
   $("hfLegend").innerHTML = minor
     ? `Contorno laranja: os acordes mais usados. Tom irmão (mesmos acordes): <b>${rel}</b>.`
