@@ -251,7 +251,7 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
 .help { font-size: 12.5px; color: var(--muted); font-weight: 400; }
 
 /* Campo harmônico */
-.field { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.field { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
 .deg { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 2px; }
 .deg.main { border-color: var(--chord); }
 .deg { border-top-width: 5px; }
@@ -259,10 +259,16 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
 .deg .play, .hfrow .play { justify-self: start; margin-top: 4px; }
 .role { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: #140a20; white-space: nowrap; }
 .r-casa { background: #4ade80; } .r-prep { background: #a996ff; } .r-perg { background: #ff6b6b; }
+.keyleg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
+.keyleg .role { margin-left: 4px; }
+.keyleg .role:first-child { margin-left: 0; }
 .howto { background: var(--surface-2); border-radius: var(--radius); padding: 12px; font-size: 14px; line-height: 1.6; margin: 0 0 12px; }
 .hfbox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-top: 12px; }
 .hfbox h3 { margin: 0 0 4px; font-size: 16px; }
 .hfbox p { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
+.bps { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.bp { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-weight: 700; font-size: 20px; color: var(--chord); }
+.bp i { font-style: normal; color: var(--muted); font-size: 15px; }
 .hfrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
 .hfrow .ch { font-family: var(--font-mono); font-weight: 700; font-size: 20px; color: var(--chord); }
 .hfrow .arrow { color: var(--muted); }
@@ -383,13 +389,8 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
     </div>
     <div class="label" style="margin-top:14px">Notas da escala</div>
     <div class="scale" id="hfScale"></div>
-    <div class="howto">
-      <b>Como funciona:</b> os acordes conversam. Tem o acorde <span class="role r-casa">Casa</span>, onde a música descansa e costuma terminar.
-      Tem o de <span class="role r-prep">Preparação</span>, que sai de casa. E tem o de <span class="role r-perg">Pergunta</span>, que deixa
-      um suspense e "pede" pra voltar pra casa. Toque em ▶ para ouvir.
-    </div>
+    <div class="keyleg"><span class="role r-casa">Casa</span> repouso <span class="role r-prep">Preparação</span> sai de casa <span class="role r-perg">Pergunta</span> pede pra voltar</div>
     <div class="field" id="hfField"></div>
-    <div id="hfPath"></div>
     <div id="hfBorrow"></div>
     <p class="legend" id="hfLegend"></p>
   </section>
@@ -2174,36 +2175,24 @@ function renderField() {
     <div class="deg f-${D.role[i]} ${D.main.includes(i) ? "main" : ""}">
       <span><span class="role r-${D.role[i]}">${RN[D.role[i]]}</span></span>
       <span class="tri">${n.name}${D.tri[i]}</span>
-      <span class="fn">${D.tip[i]}</span>
-      <span class="sev">Com sétima: ${n.name}${D.sev[i]} · grau ${D.rn[i]}</span>
-      ${D.tri[i] === "°" ? "" : `<button class="btn small play" data-hear="${n.pc}|${D.tri[i] === "m" ? "m" : ""}">▶ Ouvir</button>`}
+      <span class="sev">${n.name}${D.sev[i]}</span>
     </div>`).join("");
   if (minor) {
     // V maior (vem da escala menor harmônica): muito usado em louvor, ex.: E7 em Lá menor
     const v = spellScale(rootName, [0, 2, 4, 5, 7, 9, 11])[4].name;
     const vpc = (hf.pc + 7) % 12;
-    html += `<div class="deg f-perg main"><span><span class="role r-perg">Pergunta forte</span></span><span class="tri">${v}</span><span class="fn">A pergunta mais forte do tom menor. Muito usada em louvor.</span><span class="sev">Com sétima: ${v}7 · grau V</span><button class="btn small play" data-hear="${vpc}|7">▶ Ouvir</button></div>`;
+    html += `<div class="deg f-perg main"><span><span class="role r-perg">Pergunta</span></span><span class="tri">${v}</span><span class="sev">${v}7</span></div>`;
   }
   $("hfField").innerHTML = html;
-  // Caminho clássico: casa → preparação → pergunta → casa
   const nm = i => notes[i].name + D.tri[i];
-  const vName = minor ? spellScale(rootName, [0, 2, 4, 5, 7, 9, 11])[4].name : notes[4].name;
-  const path = [[0, nm(0)], [3, nm(3)], [4, vName], [0, nm(0)]];
-  const pathData = path.map(([i, c], k) => `${notes[i].pc}|${k === 2 ? "7" : D.tri[i] === "m" ? "m" : ""}`).join(",");
-  $("hfPath").innerHTML = `<div class="hfbox"><h3>Experimente esta sequência</h3>
-    <p>Casa → Preparação → Pergunta → Casa. É o "caminho" de muitas músicas. Repare como o ${esc(vName)} deixa um suspense e o ${esc(nm(0))} resolve.</p>
-    <div class="path">${path.map(([i, c]) => esc(c)).join(" <i>→</i> ")}</div>
-    <button class="btn small primary play" data-hear-seq="${pathData}">▶ Ouvir a sequência</button></div>`;
   // Perguntas emprestadas: o acorde maior com sétima que fica 5 notas acima de cada acorde e "puxa" para ele
   const flats = prefersFlats(hf.pc, minor);
   const targets = minor ? [2, 3, 5, 6] : [1, 2, 3, 5];
   const rows = targets.map(i => {
     const tpc = notes[i].pc, dpc = (tpc + 7) % 12, dn = (flats ? FLATS : SHARPS)[dpc] + "7";
-    return `<div class="hfrow"><span class="role r-perg">Pergunta</span><span class="ch">${esc(dn)}</span><span class="arrow">→</span><span class="ch">${esc(nm(i))}</span><span class="role r-casa">Resposta</span>
-      <button class="btn small play" data-hear-seq="${dpc}|7,${tpc}|${D.tri[i] === "m" ? "m" : ""}">▶</button></div>`;
+    return `<span class="bp"><span class="ch">${esc(dn)}</span><i>→</i><span class="ch">${esc(nm(i))}</span></span>`;
   }).join("");
-  $("hfBorrow").innerHTML = `<div class="hfbox"><h3>Perguntas emprestadas</h3>
-    <p>São acordes "de fora" do tom que fazem uma pergunta para um acorde específico. Use logo antes do acorde da direita para dar emoção na passagem.</p>${rows}</div>`;
+  $("hfBorrow").innerHTML = `<div class="hfbox"><h3>Perguntas emprestadas</h3><p>Toque o da esquerda antes do da direita.</p><div class="bps">${rows}</div></div>`;
   const rel = minor ? MAJOR_KEYS[(hf.pc + 3) % 12] : MINOR_KEYS[(hf.pc + 9) % 12];
   $("hfLegend").innerHTML = minor
     ? `Contorno laranja: os acordes mais usados. Tom irmão (mesmos acordes): <b>${rel}</b>.`
