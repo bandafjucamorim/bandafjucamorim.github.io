@@ -22,18 +22,20 @@ window.SNAPSHOT = {"songs": {"vai-tristeza": {"artist": "", "cat": "Animadas", "
 <style>
 /* Layout: uma coluna estreita tipo "pasta da banda", abas fixas no topo, cifras em fonte mono com acordes em laranja */
 :root {
-  --bg: #f8f3fd;
-  --surface: #ffffff;
-  --surface-2: #f2e9fb;
-  --ink: #23123a;
-  --muted: #6c5a84;
-  --line: #e7dbf5;
-  --accent: #8f1fe0;
-  --accent-ink: #ffffff;
-  --chord: #d9650b;
-  --ok: #157a3c;
-  --warn: #a35a00;
-  --danger: #b4232a;
+  /* O app é sempre no modo escuro */
+  --bg: #140a20;
+  --surface: #1e1230;
+  --surface-2: #2a1a40;
+  --ink: #f4ecfc;
+  --muted: #b5a3cc;
+  --line: #3a2757;
+  --accent: #c36bff;
+  --accent-ink: #1a0b2a;
+  --chord: #ff9a3c;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  color-scheme: dark;
   /* Cores da logo (fundo roxo/magenta) */
   --brand-a: #c51bf5;
   --brand-b: #7a2cf0;
@@ -160,12 +162,12 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 /* Cada grupo (card inteiro) numa cor: rosa, lilás, rosa, lilás... Dentro, as músicas alternam branco e claro */
 .md.g0 { background: rgba(197, 27, 245, 0.13); border: 2px solid rgba(197, 27, 245, 0.5); }
 .md.g1 { background: rgba(90, 53, 232, 0.14); border: 2px solid rgba(90, 53, 232, 0.5); }
-.md.g1 .mdc { color: #5a35e8; }
-.md.g0 .mdc { color: #b012d9; }
+.md.g1 .mdc { color: #b3a2ff; }
+.md.g0 .mdc { color: #ec8cff; }
 .md.g0 .mdi, .md.g1 .mdi { border-color: transparent; }
 .md.g0 .mdi.z0, .md.g1 .mdi.z0 { background: var(--surface); }
-.md.g0 .mdi.z1 { background: #ecb3fa; }
-.md.g1 .mdi.z1 { background: #c8bcf8; }
+.md.g0 .mdi.z1 { background: rgba(197, 27, 245, 0.34); }
+.md.g1 .mdi.z1 { background: rgba(110, 80, 255, 0.40); }
 .md .mdi .mdm { border-top: 0; }
 .md .mdi .card { background: transparent; border-color: transparent; box-shadow: none; }
 .md .mdm .chev { color: var(--muted); font-size: 12px; }
