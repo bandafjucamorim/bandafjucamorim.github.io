@@ -130,6 +130,9 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 .md .mdm .t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .md .mdm .k { font-size: 13px; font-weight: 700; }
 .md .mdm .ch { font-size: 12px; color: var(--muted); }
+.md .mdm .chev { color: var(--muted); font-size: 12px; }
+.md .mdcard { margin: 0 -4px 10px; }
+.md .mdcard .card { margin: 0; }
 .md .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: var(--line); }
 .md .dot.c-animadas { background: #d01fd8; } .md .dot.c-busca { background: #5a35e8; }
 .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
@@ -297,7 +300,7 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
   <!-- MEDLEY -->
   <section id="tab-medley" hidden>
     <h2>Medley</h2>
-    <p class="sub">Músicas com praticamente os mesmos acordes, que dá para emendar uma na outra. Toque no nome para ver a cifra.</p>
+    <p class="sub">Músicas com praticamente os mesmos acordes, que dá para emendar uma na outra. Toque no nome para abrir a cifra.</p>
     <div class="chips" id="mdCat"></div>
     <select id="mdSong" aria-label="Combina com qual música?"></select>
     <p class="count" id="mdCount"></p>
@@ -1681,7 +1684,7 @@ function toggleInSet(id) {
     const items = state.setlist.items;
     let at = -1;
     items.forEach((it, i) => { const s = getSong(it.id); if (s && s.cat === song.cat) at = i; });
-    items.splice(at < 0 ? items.length : at + 1, 0, { id, key: song.key || "" });
+    items.splice(at < 0 ? items.length : at + 1, 0, { id, key: ui.keys[id] || song.key || "" }); // entra no tom escolhido no cartão (ex.: tom do medley)
     // Animadas sempre em cima, Busca embaixo (dentro de cada uma, a ordem que vocês escolheram)
     const rank = it => { const c = slug((getSong(it.id) || {}).cat || ""); return c === "animadas" ? 0 : c === "busca" ? 1 : 2; };
     state.setlist.items = items.map((it, i) => [it, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(x => x[0]);
@@ -1878,7 +1881,7 @@ function cardKey(ref) {
 }
 function setCardKey(ref, k) {
   if (ref.set != null) { state.setlist.items[ref.set].key = k; saveSetlist(); }
-  else { ui.keys[ref.song] = k; renderLibrary(); }
+  else { ui.keys[ref.song] = k; renderLibrary(); if (!$("tab-medley").hidden) renderMedley(); }
 }
 function refOf(el) { return el.dataset.set != null ? { set: +el.dataset.set } : { song: el.dataset.song }; }
 
@@ -2118,34 +2121,34 @@ const mic = { on: false, ctx: null, stream: null, an: null, buf: null, timer: nu
 const KS_MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const KS_MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 
-// Detecção de altura por autocorrelação
+// Detecção de altura (método YIN): só procura entre 70 e 1000 Hz, o que deixa o cálculo leve no celular
+// e evita confundir a nota com a oitava de cima ou de baixo.
 function detectPitch(buf, sr) {
-  let size = buf.length, rms = 0;
-  for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
-  rms = Math.sqrt(rms / size);
-  if (rms < 0.012) return -1;
-  let r1 = 0, r2 = size - 1;
-  for (let i = 0; i < size / 2; i++) if (Math.abs(buf[i]) < 0.2) { r1 = i; break; }
-  for (let i = 1; i < size / 2; i++) if (Math.abs(buf[size - i]) < 0.2) { r2 = size - i; break; }
-  const b = buf.slice(r1, r2); size = b.length;
-  const c = new Float32Array(size);
-  for (let lag = 0; lag < size; lag++) { let s = 0; for (let j = 0; j < size - lag; j++) s += b[j] * b[j + lag]; c[lag] = s; }
-  let d = 0; while (d < size - 1 && c[d] > c[d + 1]) d++;
-  let maxv = -1, maxp = -1;
-  for (let i = d; i < size; i++) if (c[i] > maxv) { maxv = c[i]; maxp = i; }
-  if (maxp <= 0 || maxp >= size - 1) return -1;
-  const x1 = c[maxp - 1], x2 = c[maxp], x3 = c[maxp + 1];
-  const a = (x1 + x3 - 2 * x2) / 2, bb = (x3 - x1) / 2;
-  const T0 = a ? maxp - bb / (2 * a) : maxp;
+  const n = buf.length; let rms = 0;
+  for (let i = 0; i < n; i++) rms += buf[i] * buf[i];
+  if (Math.sqrt(rms / n) < 0.005) return -1;
+  const minLag = Math.floor(sr / 1000), maxLag = Math.min(Math.floor(sr / 70), Math.floor(n / 2)), W = n - maxLag;
+  const d = new Float32Array(maxLag + 2);
+  for (let tau = 1; tau <= maxLag + 1; tau++) { let s = 0; for (let j = 0; j < W; j++) { const x = buf[j] - buf[j + tau]; s += x * x; } d[tau] = s; }
+  // Diferença normalizada: perto de 0 = o som se repete naquele intervalo
+  let run = 0; d[0] = 1;
+  for (let tau = 1; tau <= maxLag + 1; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
+  let tau = -1;
+  for (let t = minLag; t <= maxLag; t++) if (d[t] < 0.15) { while (t + 1 <= maxLag && d[t + 1] < d[t]) t++; tau = t; break; }
+  if (tau < 0) { let m = 0.35; for (let t = minLag; t <= maxLag; t++) if (d[t] < m) { m = d[t]; tau = t; } }
+  if (tau < 1) return -1;
+  const x1 = d[tau - 1], x2 = d[tau], x3 = d[tau + 1], a = x1 + x3 - 2 * x2;
+  const T0 = a > 0 ? tau + (x1 - x3) / (2 * a) : tau;
   const f = sr / T0;
-  return f > 60 && f < 1400 ? f : -1;
+  return f > 65 && f < 1050 ? f : -1;
 }
 function micTick() {
   mic.an.getFloatTimeDomainData(mic.buf);
   const f = detectPitch(mic.buf, mic.ctx.sampleRate);
   if (f < 0) { mic.same = 0; mic.last = -1; return; }
   const midiF = 69 + 12 * Math.log2(f / 440);
-  const midi = Math.round(midiF);
+  // Nota que oscila um pouco (vibrato) continua sendo a mesma nota
+  const midi = mic.last >= 0 && Math.abs(midiF - mic.last) < 0.7 ? mic.last : Math.round(midiF);
   const cents = Math.round((midiF - midi) * 100);
   const pc = ((midi % 12) + 12) % 12;
   const oct = Math.floor(midi / 12) - 1;
@@ -2154,14 +2157,14 @@ function micTick() {
   $("tNeedle").style.left = (50 + Math.max(-50, Math.min(50, cents))) + "%";
   $("tHz").textContent = `${f.toFixed(1)} Hz · ${cents > 0 ? "+" : ""}${cents} cents`;
   if (midi === mic.last) mic.same++; else { mic.last = midi; mic.same = 1; }
-  if (mic.same >= 3) {
+  if (mic.same >= 2) {
     mic.hist[pc] += 1;
     mic.notes.push({ pc, t: performance.now() });
-    if (mic.same === 3 && mic.trail[mic.trail.length - 1] !== SHARPS[pc]) {
+    if (mic.same === 2 && mic.trail[mic.trail.length - 1] !== SHARPS[pc]) {
       mic.trail.push(SHARPS[pc]); if (mic.trail.length > 16) mic.trail.shift();
       $("tTrail").innerHTML = mic.trail.map(n => `<span>${n}</span>`).join("");
     }
-    if (mic.hist.reduce((a, b) => a + b, 0) % 10 === 0) renderGuess();
+    if (mic.hist.reduce((a, b) => a + b, 0) % 4 === 0) renderGuess();
   }
 }
 function corr(x, y) {
@@ -2173,7 +2176,7 @@ function corr(x, y) {
 // Compara as notas cantadas com o "perfil" de cada tom (Krumhansl-Schmuckler)
 function renderGuess() {
   const total = mic.hist.reduce((a, b) => a + b, 0);
-  if (total < 20) { $("tGuess").innerHTML = total ? `<p class="help" style="text-align:center">Continue cantando… juntando notas para sugerir o tom.</p>` : ""; return; }
+  if (total < 12) { $("tGuess").innerHTML = total ? `<p class="help" style="text-align:center">Continue cantando… juntando notas para sugerir o tom.</p>` : ""; return; }
   const res = [];
   for (let k = 0; k < 12; k++) {
     const rot = i => mic.hist[(i + k) % 12];
@@ -2258,7 +2261,7 @@ async function startMic() {
   mic.an = mic.ctx.createAnalyser(); mic.an.fftSize = 2048;
   mic.buf = new Float32Array(mic.an.fftSize);
   src.connect(mic.an);
-  mic.timer = setInterval(micTick, 60);
+  mic.timer = setInterval(micTick, 50);
   mic.on = true; $("micBtn").textContent = "Desligar microfone";
   $("tName").textContent = "Pode cantar…";
 }
@@ -2274,7 +2277,7 @@ function inClaude() { return !!(window.claude && window.claude.use); }
 /* ============================================================
    ABA: MEDLEY (músicas com praticamente os mesmos acordes)
    ============================================================ */
-const md = { cat: "Animadas", song: "", cache: null };
+const md = { cat: "Animadas", song: "", cache: null, open: null }; // open: música aberta dentro do medley
 // Peso de cada acorde na música (só acordes simples: tom + menor). Acorde que quase não aparece fica de fora.
 function chordProfile(s) {
   const c = chordShapes(s.full || s.sheet); if (c.length < 6) return null;
@@ -2316,10 +2319,12 @@ function medleyData() {
 const MD_MIN = 0.8;
 function mdMember(s, d, pct) {
   const k = movedKey(s, d), orig = textKey(s);
-  return `<button class="mdm" data-md-open="${esc(s.id)}" data-md-key="${esc(k)}">
+  const open = md.open === s.id;
+  return `<button class="mdm" data-md-open="${esc(s.id)}" data-md-key="${esc(k)}" aria-expanded="${open}">
     <span class="dot ${catClass(s.cat)}"></span><span class="t">${esc(s.title)}</span>
     ${d && orig ? `<span class="ch">tocar em</span>` : ""}<span class="k">${esc(k || "")}</span>${d && orig ? `<span class="ch">(era ${esc(orig)})</span>` : ""}
-    ${pct != null ? `<span class="pct">${pct}%</span>` : ""}</button>`;
+    ${pct != null ? `<span class="pct">${pct}%</span>` : ""}<span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span></button>
+    ${open ? `<div class="mdcard">${songCard(s, { key: cardKey({ song: s.id }) })}</div>` : ""}`;
 }
 function renderMedley() {
   const { L } = medleyData();
@@ -2404,7 +2409,13 @@ document.addEventListener("click", (e) => {
   }
   else if (d.pasteMode != null) openPasteMode();
   else if (d.mdCat) { md.cat = d.mdCat; md.song = ""; renderMedley(); }
-  else if (d.mdOpen) { openSong(d.mdOpen); if (d.mdKey) { view.key = d.mdKey; renderSongView(); } }
+  else if (d.mdOpen) {
+    // Abre a cifra ali mesmo, já no tom do medley
+    md.open = md.open === d.mdOpen ? null : d.mdOpen;
+    if (md.open && d.mdKey) ui.keys[md.open] = d.mdKey;
+    renderMedley();
+    const el = document.querySelector(`[data-md-open="${CSS.escape(d.mdOpen)}"]`); if (el) el.scrollIntoView({ block: "nearest" });
+  }
   else if (d.expand) { ui.open.has(d.expand) ? ui.open.delete(d.expand) : ui.open.add(d.expand); renderAll(); }
   else if (d.close != null) closeOv();
   else if (d.edit) openEditor(d.edit);
