@@ -471,6 +471,44 @@ function chordLine(line, delta, flats, aligned) {
 // Cifra inteira: acordes mudam de tom, letra e anotações ficam como estão
 // Tira caracteres invisíveis que vêm junto quando se copia do site (eles impediam o acorde de ficar laranja)
 function catClass(c) { const k = slug(c || ""); return k === "animadas" ? "c-animadas" : k === "busca" ? "c-busca" : ""; }
+// Tira partes repetidas da letra colada: fica só a primeira vez de cada parte
+// (sai a parte cujas linhas já apareceram, ou a variação de uma parte já mostrada que repete 75% ou mais)
+function dedupParts(text) {
+  if (!text) return text;
+  const isLbl = l => { const t = l.trim(); if (/^\[[^\]]+\]\s*(\(.*?\))?\s*$/.test(t)) return true; const inner = t.match(/^\((.+)\)$/); return SECTION_RE.test(t) || !!(inner && SECTION_RE.test(inner[1].trim())); };
+  const nl = l => l.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\w ]/g, "").replace(/\s+/g, " ").trim();
+  const blocks = []; let cur = [];
+  text.split("\n").forEach(l => {
+    if (!l.trim()) { if (cur.length) blocks.push(cur); cur = []; return; }
+    if (isLbl(l) && cur.length) { blocks.push(cur); cur = []; }
+    cur.push(l);
+  });
+  if (cur.length) blocks.push(cur);
+  const seenKey = new Set(), seenLyr = new Set(), seenBase = new Set(), keep = [];
+  blocks.forEach(b => {
+    const body = b.filter(l => !isLbl(l));
+    const lyr = [...new Set(body.filter(l => !isChordLine(l) && !/^\s*tom\s*:/i.test(l)).map(nl).filter(Boolean))];
+    const hasChords = body.some(l => isChordLine(l));
+    if (!lyr.length && !hasChords) { keep.push(b); return; }
+    const key = body.map(nl).join(" ");
+    if (seenKey.has(key)) return;
+    const rep = lyr.length ? lyr.filter(x => seenLyr.has(x)).length / lyr.length : 0;
+    // tudo já apareceu antes, ou é uma variação de uma parte que já teve (ex.: "Refrão 2", "Refrão final")
+    const base = b.filter(isLbl).map(l => nl(l.replace(/\(.*?\)|\d+\s*x|\d+|final/gi, ""))).find(Boolean);
+    if (rep === 1 || (rep >= 0.75 && base && seenBase.has(base))) return;
+    if (base) seenBase.add(base);
+    seenKey.add(key); lyr.forEach(x => seenLyr.add(x)); keep.push(b);
+  });
+  const lk = l => nl(l.replace(/\(.*?\)|\d+\s*x/gi, ""));
+  const seenLab = new Set(), out = [];
+  keep.forEach((b, i) => {
+    const onlyLbl = b.every(isLbl), next = keep[i + 1];
+    if (onlyLbl && (!next || next.every(isLbl) || seenLab.has(lk(b[0])))) return;
+    b.filter(isLbl).forEach(l => seenLab.add(lk(l)));
+    out.push(b);
+  });
+  return out.map(b => b.join("\n")).join("\n\n").replace(/(^|\n)(\[[^\]\n]+\][^\n]*)\n\n/g, "$1$2\n");
+}
 function cleanPaste(t) { return stripHeader((t || "").replace(/[\u200b\u200c\u200d\u2060\ufeff]/g, "").replace(/\u00a0/g, " ")); }
 // Tira o cabeçalho do Cifra Club (nome da música e artista antes da linha "Tom:")
 function stripHeader(t) {
@@ -1381,7 +1419,7 @@ function saveSong(song) {
                  status: song.status || "sequencia", sheet: song.sheet || "", note: song.note || "",
                  photo: !!(song.photo || (getSong(song.id) || {}).photo),
                  photoFirst: !!song.photoFirst,
-                 full: cleanPaste(song.full), updatedAt: Date.now() };
+                 full: dedupParts(cleanPaste(song.full)), updatedAt: Date.now() };
   state.overrides[song.id] = body;
   persistLocal();
   if (state.db) queueWrite(() => state.db.collection("songs").doc(song.id).set(body));
