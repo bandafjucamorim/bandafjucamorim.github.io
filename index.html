@@ -258,6 +258,8 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
 .deg.f-casa { border-top-color: #4ade80; } .deg.f-prep { border-top-color: #a996ff; } .deg.f-perg { border-top-color: #ff6b6b; }
 .deg .play, .hfrow .play { justify-self: start; margin-top: 4px; }
 .role { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: #140a20; white-space: nowrap; }
+.r-nunca { background: #6b5f7a; color: #f4ecfc; }
+.deg.f-nunca { border-top-color: #6b5f7a; opacity: .6; }
 .r-casa { background: #4ade80; } .r-prep { background: #a996ff; } .r-perg { background: #ff6b6b; }
 .keyleg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
 .keyleg .role { margin-left: 4px; }
@@ -2172,10 +2174,11 @@ function renderField() {
     tip: ["A casa. A música começa e termina aqui.", "Sai de casa, leve.", "Parecido com a casa, mais suave.", "Sai de casa. Muito usado.", "A grande pergunta. Pede pra voltar pra casa.", "Casa triste (o tom menor irmão).", "Pergunta, mas quase não se usa."],
     main: [0, 3, 4, 5]
   };
-  const RN = { casa: "Casa", prep: "Preparação", perg: "Pergunta" };
+  const RN = { casa: "Casa", prep: "Preparação", perg: "Pergunta", nunca: "Nunca se usa" };
+  const roleOf = i => D.tri[i] === "°" ? "nunca" : D.role[i]; // acorde diminuto: a banda não usa
   let html = notes.map((n, i) => `
-    <div class="deg f-${D.role[i]} ${D.main.includes(i) ? "main" : ""}">
-      <span><span class="role r-${D.role[i]}">${RN[D.role[i]]}</span></span>
+    <div class="deg f-${roleOf(i)} ${D.main.includes(i) ? "main" : ""}">
+      <span><span class="role r-${roleOf(i)}">${RN[roleOf(i)]}</span></span>
       <span class="tri">${n.name}${D.tri[i]}</span>
       <span class="sev">${n.name}${D.sev[i]}</span>
     </div>`).join("");
