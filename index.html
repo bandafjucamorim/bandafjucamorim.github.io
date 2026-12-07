@@ -62,6 +62,8 @@ window.SNAPSHOT = {"songs": {"vai-tristeza": {"artist": "", "cat": "Animadas", "
   --ok: #4ade80; --warn: #fbbf24; --danger: #f87171; color-scheme: dark;
 }
 * { box-sizing: border-box; }
+html, body { touch-action: manipulation; }
+button, a, input, select, .sheet, .songrow { touch-action: manipulation; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--brand-a); }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -192,6 +194,11 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 /* Folha de cifra */
 .sheet { font-family: var(--font-mono); font-size: calc(16px * var(--zoom, 1)); line-height: 1.75; background: var(--sheet-bg); color: var(--sheet-ink); border: 0; border-radius: var(--radius); padding: 14px 16px; overflow-x: auto; white-space: pre; }
 .sheet .c { color: var(--sheet-chord); font-weight: 700; }
+/* Cada linha da cifra quebra para baixo em vez de sair da tela */
+.sheet .ln { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheet .ln.pr { white-space: normal; }
+.sheet .sg { display: inline-flex; flex-direction: column; white-space: pre; vertical-align: top; }
+.sheet .sg .sc { min-height: 1em; }
 .sheet .lbl { color: var(--sheet-chord); font-family: var(--font-body); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
 .keybar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 14px 0; }
 .keybar select { width: auto; min-width: 84px; font-family: var(--font-mono); font-weight: 700; }
@@ -620,7 +627,7 @@ function stripHeader(t) {
 }
 const SECTION_RE = /^((?:pr[eé][- ]?)?refr[aã]o|intro(?:du[cç][aã]o)?|ponte|verso|estrofe|coro|solo|final|interl[uú]dio|outro|tag|instrumental|bateria|baixo|guitarra|teclado|viol[aã]o|s[oó] voz|a capela|todos|(?:primeira|segunda|terceira|quarta)\s+parte|parte\s*\d+)(\s*\d+(?:\s*x\b)?)?\s*(?::\s*(.*)|(\(\s*\d+\s*x\s*\))\s*:?)?\s*$/i;
 function renderText(text, delta, flats, aligned) {
-  const html = [], plain = [];
+  const html = [], plain = [], kind = [];
   cleanPaste(text).split("\n").forEach(line => {
     const t = line.trim();
     if (KEY_LINE_RE.test(t) && !/capo(traste)?\s*:/i.test(text)) return;
@@ -634,19 +641,42 @@ function renderText(text, delta, flats, aligned) {
       // Ex.: "[Refrão] (2x)" ou "[Intro] G Em D C" (aí os acordes também mudam de tom)
       const rest = sec[2] && isChordLine(sec[2]) ? chordLine(sec[2], delta, flats, false) : { html: sec[2] ? `<span class="rep">${esc(sec[2])}</span>` : "", text: sec[2] };
       html.push(`<span class="lbl">${esc(sec[1])}</span>${rest.html ? " " + rest.html : ""}`);
-      plain.push(sec[1] + ":" + (rest.text ? " " + rest.text : ""));
+      plain.push(sec[1] + ":" + (rest.text ? " " + rest.text : "")); kind.push("lbl");
     }
-    else if (isChordLine(line)) { const r = chordLine(line, delta, flats, aligned); html.push(r.html); plain.push(r.text); }
+    else if (isChordLine(line)) { const r = chordLine(line, delta, flats, aligned); html.push(r.html); plain.push(r.text); kind.push("chord"); }
     else if (/\(.*\)\s*$/.test(t) && isChordLine(t.replace(/\(.*\)\s*$/, ""))) {
       // Ex.: "A A D G (129 bpm)": acordes em laranja e o comentário em cinza
       const m = t.match(/^(.*?)\s*(\(.*\))\s*$/); const r = chordLine(m[1], delta, flats, false);
-      html.push(`${r.html} <span class="rep">${esc(m[2])}</span>`); plain.push(`${r.text} ${m[2]}`);
+      html.push(`${r.html} <span class="rep">${esc(m[2])}</span>`); plain.push(`${r.text} ${m[2]}`); kind.push("other");
     }
-    else { html.push(esc(line)); plain.push(line); }
+    else { html.push(esc(line)); plain.push(line); kind.push(t ? "lyric" : "empty"); }
   });
-  return { html: html.join("\n"), text: plain.join("\n") };
+  return { html: html.join("\n"), text: plain.join("\n"), lines: html.map((h, i) => ({ html: h, text: plain[i], kind: kind[i] })) };
 }
-function renderSheet(text, delta, flats, aligned) { return renderText(text, delta, flats, aligned).html; }
+// Acorde + letra num pedaço só: quando a frase é grande, quebra para a linha de baixo
+// junto com o acorde dela, e ninguém precisa arrastar a cifra para o lado.
+function pairHtml(ch, ly) {
+  const n = Math.max(ch.length, ly.length); ch = ch.padEnd(n); ly = ly.padEnd(n);
+  const cuts = [0];
+  for (let i = 1; i < n; i++) if (ly[i - 1] === " " && ly[i] !== " " && ch[i - 1] === " ") cuts.push(i);
+  cuts.push(n);
+  const chordHtml = c => c.replace(/[^\s]+|\s+/g, w => /\S/.test(w) && /^[(\[|]*[A-G]/.test(w) ? `<span class="c">${esc(w)}</span>` : esc(w));
+  let out = "";
+  for (let k = 0; k < cuts.length - 1; k++) {
+    const a = cuts[k], b = cuts[k + 1], c = ch.slice(a, b), l = ly.slice(a, b);
+    out += `<span class="sg"><span class="sc">${c.trim() ? chordHtml(c) : " "}</span><span class="sl">${esc(l)}</span></span>`;
+  }
+  return out;
+}
+function renderSheet(text, delta, flats, aligned) {
+  const L = renderText(text, delta, flats, aligned).lines, out = [];
+  for (let i = 0; i < L.length; i++) {
+    const r = L[i], nx = L[i + 1];
+    if (aligned && r.kind === "chord" && nx && nx.kind === "lyric") { out.push(`<div class="ln pr">${pairHtml(r.text, nx.text)}</div>`); i++; }
+    else out.push(`<div class="ln">${r.html || " "}</div>`);
+  }
+  return out.join("");
+}
 function transposeText(text, delta, flats, aligned) { return renderText(text, delta, flats, aligned).text; }
 // Só os acordes de uma cifra com letra (para mostrar na lista)
 function chordsOnly(full) {
