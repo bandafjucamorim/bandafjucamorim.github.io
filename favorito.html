@@ -1,0 +1,31 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mandar pra Banda</title><style>
+body{font-family:system-ui,sans-serif;background:#141018;color:#f3eef8;margin:0;padding:20px;line-height:1.5}
+h1{font-size:22px;margin:0 0 4px;background:linear-gradient(90deg,#c51bf5,#7a2cf0);-webkit-background-clip:text;color:transparent}
+.card{background:#221a2b;border-radius:14px;padding:16px;margin:14px 0}h2{font-size:17px;margin:0 0 8px}
+ol{padding-left:20px;margin:0}li{margin:6px 0}b{color:#ff9f43}
+button{width:100%;padding:14px;border:0;border-radius:12px;font-size:17px;font-weight:700;color:#fff;background:linear-gradient(90deg,#c51bf5,#7a2cf0)}
+#ok{text-align:center;color:#6ee7a8;min-height:1.4em}textarea{width:100%;height:70px;font-size:12px;background:#0d0a10;color:#aaa;border:1px solid #3a2f45;border-radius:8px}
+a{color:#d9a6ff}</style></head><body>
+<h1>Mandar pra Banda</h1><p>Um favorito que traz a letra e a cifra do Cifra Club direto para o app da banda.</p>
+<button id="cp">1. Copiar o código do favorito</button><p id="ok"></p>
+<textarea id="code" readonly>javascript:(()=&gt;{const ps=[...document.querySelectorAll(&#x27;pre&#x27;)].sort((a,b)=&gt;b.innerText.length-a.innerText.length);const p=ps[0];if(!p||p.innerText.length&lt;30){alert(&#x27;Abra a página da cifra da música no Cifra Club e toque de novo.&#x27;);return}const q=s=&gt;{const e=document.querySelector(s);return e?e.innerText.trim():&#x27;&#x27;};const dt=document.title.split(&#x27; - &#x27;);const k=q(&#x27;#cifra_tom a&#x27;)||q(&#x27;#cifra_tom&#x27;)||&#x27;&#x27;;const d={t:q(&#x27;h1&#x27;)||dt[0]||&#x27;&#x27;,a:q(&#x27;h2 a&#x27;)||q(&#x27;h2&#x27;)||dt[1]||&#x27;&#x27;,k:k.replace(/^Tom:?\s*/i,&#x27;&#x27;),c:p.innerText};location.href=&#x27;https://bandafjucamorim.github.io/#importar=&#x27;+encodeURIComponent(JSON.stringify(d))})()</textarea>
+<div class="card"><h2>Android (Chrome)</h2><ol>
+<li>Toque no botão acima para copiar o código.</li>
+<li>Nesta página, toque nos <b>3 pontinhos</b> e depois na <b>estrela ☆</b>.</li>
+<li>Toque em <b>Editar</b> (aparece embaixo da tela).</li>
+<li>No nome, escreva <b>Mandar pra Banda</b>.</li>
+<li>No endereço (URL), apague tudo e <b>cole o código</b>. Toque em voltar para salvar.</li></ol></div>
+<div class="card"><h2>Como usar</h2><ol>
+<li>Abra a música no Cifra Club pelo Chrome.</li>
+<li>Toque na barra de endereço e digite <b>Mandar</b>.</li>
+<li>Toque em <b>Mandar pra Banda</b> (o da estrela).</li>
+<li>O app abre com a letra e a cifra. Confira o tom e toque em <b>Salvar</b>.</li></ol></div>
+<div class="card"><h2>iPhone (Safari)</h2><ol>
+<li>Copie o código no botão acima.</li>
+<li>Toque em <b>Compartilhar</b> → <b>Adicionar Favorito</b> → Salvar.</li>
+<li>Abra os Favoritos (ícone de livro), toque em <b>Editar</b>, escolha o favorito novo, mude o nome para <b>Mandar pra Banda</b> e cole o código no endereço.</li>
+<li>Para usar: no Cifra Club, abra os Favoritos e toque em <b>Mandar pra Banda</b>.</li></ol></div>
+<p><a href="./">← Voltar para o app</a></p>
+<script>document.getElementById("cp").onclick=async()=>{const t=document.getElementById("code");try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand("copy")}document.getElementById("ok").textContent="Código copiado ✓ Agora siga os passos abaixo."};</script>
+</body></html>

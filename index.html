@@ -194,6 +194,8 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 /* Folha de cifra */
 .sheet { font-family: var(--font-mono); font-size: calc(16px * var(--zoom, 1)); line-height: 1.75; background: var(--sheet-bg); color: var(--sheet-ink); border: 0; border-radius: var(--radius); padding: 14px 16px; overflow-x: auto; white-space: pre; }
 .sheet .c { color: var(--sheet-chord); font-weight: 700; }
+.ccrow { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 0; text-align: center; }
+.ccbtn { text-decoration: none; display: inline-block; }
 /* Cada linha da cifra quebra para baixo em vez de sair da tela */
 .sheet .ln { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sheet .ln.pr { white-space: normal; }
@@ -1834,9 +1836,12 @@ function renderLibrary() {
     list.sort((a, b) => score(a) - score(b) || a.title.localeCompare(b.title, "pt"));
   }
   $("libCount").textContent = `${list.length} ${list.length === 1 ? "música" : "músicas"} · toque no nome para ver a cifra`;
-  if (!list.length) { $("libList").innerHTML = `<div class="list"><div class="empty">Nada encontrado. Que tal cadastrar? <button class="btn small" data-add-title="${esc(ui.q)}">+ Nova música</button></div></div>`; return; }
+  // Não tem a música? Procura no Cifra Club pelo nome ou por um pedaço da letra
+  const cc = ui.q.trim() ? `<a class="btn ccbtn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("site:cifraclub.com.br " + ui.q.trim())}">🔎 Procurar “${esc(ui.q.trim())}” no Cifra Club</a>` : "";
+  const favLink = window.FIREBASE_CONFIG ? `<a class="help" href="favorito.html">Trazer letra e cifra de lá com 1 toque</a>` : "";
+  if (!list.length) { $("libList").innerHTML = `<div class="list"><div class="empty">Não temos essa música no app.<div class="ccrow">${cc}${favLink}</div><button class="btn small" data-add-title="${esc(ui.q)}">+ Nova música</button></div></div>`; return; }
   // Só os nomes; a cifra e a letra abrem ao tocar
-  $("libList").innerHTML = list.map(s => ui.lib === s.id ? songCard(s, { key: ui.keys[s.id] || s.key, lib: true }) : songRow(s)).join("");
+  $("libList").innerHTML = list.map(s => ui.lib === s.id ? songCard(s, { key: ui.keys[s.id] || s.key, lib: true }) : songRow(s)).join("") + (cc ? `<div class="ccrow"><span class="help">Não é nenhuma dessas?</span>${cc}${favLink}</div>` : "");
 }
 function songRow(s) {
   const k = ui.keys[s.id] || s.key;
@@ -2045,8 +2050,8 @@ function closeOv() { $("ov").hidden = true; $("ov").innerHTML = ""; document.bod
 /* ============================================================
    CADASTRAR / EDITAR MÚSICA
    ============================================================ */
-function openEditor(id, presetTitle) {
-  const s = id ? getSong(id) : { title: presetTitle || "", artist: "", key: "", cat: ui.cat === "Busca" ? "Busca" : "Animadas", status: "sequencia", sheet: "", note: "" };
+function openEditor(id, presetTitle, preset) {
+  const s = id ? getSong(id) : { title: presetTitle || "", artist: "", key: "", cat: ui.cat === "Busca" ? "Busca" : "Animadas", status: "sequencia", sheet: "", note: "", ...(preset || {}) };
   const cats = Array.from(new Set(["Animadas", "Busca", ...allSongs().map(x => x.cat)]));
   $("ov").innerHTML = `
     <div class="ov-head"><div class="wrap">
@@ -2775,6 +2780,19 @@ route();
 renderAll();
 renderField();
 connectShared();
+// Favorito "Mandar pra Banda": o Cifra Club abre o app com #importar=… (nome, artista, tom e cifra)
+function importFromHash() {
+  const m = location.hash.match(/^#importar=(.*)$/);
+  if (!m) return;
+  let d = null; try { d = JSON.parse(decodeURIComponent(m[1])); } catch (e) {}
+  history.replaceState(null, "", location.pathname);
+  if (!d || !d.c) return;
+  const key = (d.k || "").trim();
+  openEditor(null, null, { title: (d.t || "").trim(), artist: (d.a || "").trim(), key: parseKey(key) ? key : "", status: "completa", full: cleanPaste(d.c) });
+  toast("Cifra do Cifra Club pronta. Confira o tom e salve.");
+}
+importFromHash();
+window.addEventListener("hashchange", importFromHash);
 // Tela sempre acesa enquanto o app está aberto na frente (para não apagar no meio da música)
 let wakeLock = null;
 async function keepAwake() {
