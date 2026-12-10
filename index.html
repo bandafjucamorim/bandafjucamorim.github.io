@@ -545,14 +545,16 @@ function isChordLine(line) {
   return chords > 0;
 }
 // Transpõe uma linha de acordes mantendo cada acorde em cima da mesma sílaba
-// "Acordes simples": tira o baixo (A/C# vira A) e as notas de cor (A4, A9, A11, A6 viram A).
+// "Acordes simples": tira o baixo (A/C# vira A) e as notas de cor (A4, A11, A6 viram A); o 9 fica (A9).
 // Mantém menor, sétima (F#m7, E7, A7M), diminuto e meio-diminuto.
 const prefs = { simple: false };
 function simpleQuality(q) {
   if (/dim|º|°|b5|aug|\+/.test(q)) return q;
   const minor = /^m(?!aj)/.test(q) || /^-/.test(q);
   const seventh = /7M|maj7|M7/.test(q) ? "7M" : /7/.test(q) ? "7" : "";
-  return (minor ? "m" : "") + seventh;
+  // Fhelipe (2026-12-10): o 9 fica (C9, A9, Em9); com sétima continua só a sétima
+  const nine = !seventh && /9/.test(q) ? "9" : "";
+  return (minor ? "m" : "") + seventh + nine;
 }
 function chordLine(line, delta, flats, aligned) {
   let text = "", html = "", last = 0;
