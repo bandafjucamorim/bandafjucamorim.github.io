@@ -178,6 +178,8 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 .md .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: var(--line); }
 .md .dot.c-animadas { background: #d01fd8; } .md .dot.c-busca { background: #5a35e8; }
 .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+.ccrow { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 0; text-align: center; }
+.ccbtn { text-decoration: none; display: inline-block; }
 .count { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 
 /* Repertório */
@@ -1834,9 +1836,10 @@ function renderLibrary() {
     list.sort((a, b) => score(a) - score(b) || a.title.localeCompare(b.title, "pt"));
   }
   $("libCount").textContent = `${list.length} ${list.length === 1 ? "música" : "músicas"} · toque no nome para ver a cifra`;
-  if (!list.length) { $("libList").innerHTML = `<div class="list"><div class="empty">Nada encontrado. Que tal cadastrar? <button class="btn small" data-add-title="${esc(ui.q)}">+ Nova música</button></div></div>`; return; }
+  const cc = ui.q.trim() ? `<a class="btn ccbtn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("site:cifraclub.com.br " + ui.q.trim())}">🔎 Procurar “${esc(ui.q.trim())}” no Cifra Club</a>` : "";
+  if (!list.length) { $("libList").innerHTML = `<div class="list"><div class="empty">Não temos essa música no app.<div class="ccrow">${cc}</div><button class="btn small" data-add-title="${esc(ui.q)}">+ Nova música</button></div></div>`; return; }
   // Só os nomes; a cifra e a letra abrem ao tocar
-  $("libList").innerHTML = list.map(s => ui.lib === s.id ? songCard(s, { key: ui.keys[s.id] || s.key, lib: true }) : songRow(s)).join("");
+  $("libList").innerHTML = list.map(s => ui.lib === s.id ? songCard(s, { key: ui.keys[s.id] || s.key, lib: true }) : songRow(s)).join("") + (cc ? `<div class="ccrow"><span class="help">Não é nenhuma dessas?</span>${cc}</div>` : "");
 }
 function songRow(s) {
   const k = ui.keys[s.id] || s.key;
