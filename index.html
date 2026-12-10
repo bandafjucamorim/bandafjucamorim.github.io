@@ -185,6 +185,7 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 .ccp-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; text-align: center; width: 100%; max-width: 340px; }
 .ccp-go { font-size: 18px; min-height: 56px; }
 .ccp-x { justify-content: center; }
+.ccpastebtn { width: 100%; justify-content: center; margin: 4px 0 10px; }
 .count { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 
 /* Repertório */
@@ -375,6 +376,7 @@ form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; co
       <h2>Músicas</h2>
       <button class="btn primary small" id="addSong">+ Nova música</button>
     </div>
+    <button class="btn ccbtn ccpastebtn" id="ccPasteBtn">Colar cifra copiada do Cifra Club</button>
     <p class="sub">Busque pelo nome, por um trecho da letra (refrão, primeira frase, uma palavra), artista ou acorde.</p>
     <input type="search" id="q" placeholder="Nome ou trecho da música…" autocomplete="off">
     <div class="chips" id="catChips"></div>
@@ -2785,6 +2787,8 @@ renderField();
 connectShared();
 // Favorito "Mandar pra Banda": o Cifra Club abre o app com #importar=… (nome, artista, tom e cifra)
 // Texto da página inteira do Cifra Club (menus, diagramas, rodapé): guarda só de "Tom:" até antes do rodapé
+// O tom já vai no campo "Tom original"; a linha "Tom: C" sai do texto
+function ccNoTom(t) { return (t || "").split("\n").filter(l => !/^\s*tom\s*:\s*[A-G][#b]?m?\b.*$/i.test(l)).join("\n").replace(/^\s*\n+/, ""); }
 function cutCifraClubPage(t) {
   const L = t.replace(/\r/g, "").split("\n");
   let a = L.findIndex(l => /^\s*tom\s*:/i.test(l));
@@ -2825,7 +2829,7 @@ function importFromHash() {
   history.replaceState(null, "", location.pathname);
   if (!d || !d.c) { if (c) toast((info || "O atalho não mandou nada") + ". Não achei a cifra; me mande um print disto.", 9000); return; }
   const key = (d.k || "").trim();
-  openEditor(null, null, { title: (d.t || "").trim(), artist: (d.a || "").trim(), key: parseKey(key) ? key : "", status: "completa", full: cleanPaste(d.c) });
+  openEditor(null, null, { title: (d.t || "").trim(), artist: (d.a || "").trim(), key: parseKey(key) ? key : "", status: "completa", full: cleanPaste(ccNoTom(d.c)) });
   toast("Cifra do Cifra Club pronta. Confira o tom e salve.");
 }
 importFromHash();
@@ -2867,7 +2871,7 @@ function ccFromHtml(h) {
 function ccOpen(d) {
   if (!d || !d.c || !d.c.trim()) { toast("Não achei a cifra no que o atalho copiou. Me mande um print.", 9000); return; }
   const key = (d.k || "").trim();
-  openEditor(null, null, { title: (d.t || "").trim(), artist: (d.a || "").trim(), key: parseKey(key) ? key : "", status: "completa", full: cleanPaste(d.c) });
+  openEditor(null, null, { title: (d.t || "").trim(), artist: (d.a || "").trim(), key: parseKey(key) ? key : "", status: "completa", full: cleanPaste(ccNoTom(d.c)) });
   toast("Cifra do Cifra Club pronta. Escolha Animadas ou Busca e salve.", 5000);
 }
 async function ccPaste() {
@@ -2894,6 +2898,7 @@ function ccPrompt() {
 }
 ccPrompt();
 window.addEventListener("hashchange", ccPrompt);
+$("ccPasteBtn").addEventListener("click", ccPaste);
 // Tela sempre acesa enquanto o app está aberto na frente (para não apagar no meio da música)
 let wakeLock = null;
 async function keepAwake() {
