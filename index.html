@@ -2095,7 +2095,7 @@ function openEditor(id, presetTitle, preset) {
         <label>Letra com cifra <span class="help">Opcional. Abra a música no Cifra Club, selecione o texto da cifra, copie e cole aqui. O app muda o tom dos acordes e mantém a letra igual.</span>
           <textarea id="fFull" spellcheck="false" style="min-height:220px">${esc(s.full || "")}</textarea>
         </label>
-        <label>Observação<input type="text" id="fNote" placeholder="ex.: Rute canta em D, começa só no violão" value="${esc(s.note || "")}"></label>
+        <label>Observação<input type="text" id="fNote" placeholder="ex.: começa só no violão" value="${esc(s.note || "")}"></label>
         <p class="help" id="formErr" style="color:var(--danger)"></p>
         ${id ? `<div><span id="delWrap"><button type="button" class="btn ghost danger" id="delSong">Excluir música</button></span></div>` : ""}
       </form>
@@ -2794,7 +2794,7 @@ function cutCifraClubPage(t) {
   let a = L.findIndex(l => /^\s*tom\s*:/i.test(l));
   if (a < 0) a = L.findIndex(l => /^\s*\[[^\]]+\]/.test(l));
   if (a < 0) return t;
-  const endRe = /^\s*(composi[cç][aã]o|colabora[cç][aã]o e revis[aã]o|enviada por|exibir cifra em|coment[aá]rios|ver mais|mais acessadas|v[ií]deo aula|aprenda a tocar|cifra club academy|outras m[uú]sicas)/i;
+  const endRe = /^\s*(informa[cç][oõ]es da m[uú]sica|composi[cç][aã]o|colabora[cç][aã]o e revis[aã]o|enviada por|exibir cifra em|coment[aá]rios|ver mais|mais acessadas|v[ií]deo aula|aprenda a tocar|cifra club academy|outras m[uú]sicas)/i;
   let b = L.findIndex((l, i) => i > a && endRe.test(l));
   if (b < 0) b = L.length;
   return L.slice(a, b).join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -2835,7 +2835,7 @@ function importFromHash() {
 importFromHash();
 window.addEventListener("hashchange", importFromHash);
 // Atalho do iPhone, jeito novo: o atalho copia a página do Cifra Club e abre #cifraclub; aqui um toque cola
-const CC_UI = /^(cifra club|cifras|acordes|tom|afina[cç][aã]o|capotraste|simplificar.*|auto ?rolagem|texto|exibir.*|imprimir|v[ií]deo.*|tutorial.*|letra|baixo|teclado|violão.*|guitarra|ukulele|cavaco|viol[aã]o e guitarra|mais|menu|entrar|buscar|pesquisar|composi.*|\d+ exibi[cç][oõ]es|.*\.\.\.)$/i;
+const CC_UI = /^(cifra club|cifras|acordes|menu de vers[oõ]es da cifra|principal|simplificada|m[ií]dia|p[aá]gina inicial|pular para o conte[uú]do|tom|afina[cç][aã]o|capotraste|simplificar.*|auto ?rolagem|texto|exibir.*|imprimir|v[ií]deo.*|tutorial.*|letra|baixo|teclado|violão.*|guitarra|ukulele|cavaco|viol[aã]o e guitarra|mais|menu|entrar|buscar|pesquisar|composi.*|\d+ exibi[cç][oõ]es|.*\.\.\.)$/i;
 // Nome/artista: não pode ser lista de acordes ("• G", "G/B"), marcador ou número
 function ccNameLike(l) {
   if (/^[•·*\-–—\d]/.test(l)) return false;
@@ -2843,12 +2843,15 @@ function ccNameLike(l) {
   return /\p{L}{3,}/u.test(l);
 }
 function ccFromText(t) {
-  t = (t || "").replace(/\r/g, "").replace(/\u00a0/g, " ");
+  t = (t || "").replace(/\r/g, "").replace(/\u00a0/g, " ").replace(/&#x9;|&#9;/gi, "\t").replace(/[\u200b\u200c\u200d\u2060\ufeff]/g, "");
   const L = t.split("\n").map(l => l.trim());
   const ti = L.findIndex(l => /^tom\s*:/i.test(l));
   let title = "", artist = "";
   const m = t.match(/^\s*(.+?) - (.+?) - Cifra Club\s*$/im);
+  // Trilha da página: "• Artista - Música", e logo acima as linhas "Música" e "Artista"
+  const crumb = ti > 0 ? L.slice(0, ti).map(l => l.replace(/^[•·\s]+/, "").match(/^(.+?) - (.+)$/)).find(x => x && L.includes(x[2].trim()) && L.includes(x[1].trim())) : null;
   if (m) { title = m[1].trim(); artist = m[2].trim(); }
+  else if (crumb) { title = crumb[2].trim(); artist = crumb[1].trim(); }
   else if (ti > 0) {
     const prev = [];
     for (let i = ti - 1; i >= 0 && prev.length < 2; i--) { const l = L[i]; if (l && l.length < 60 && !CC_UI.test(l) && ccNameLike(l)) prev.unshift(l); }
