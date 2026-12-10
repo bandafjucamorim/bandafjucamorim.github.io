@@ -1675,9 +1675,9 @@ function fmtDate(iso) {
   return `${d}/${m}`;
 }
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms) {
   const t = $("toast"); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 2600);
 }
 function setSync(text, ok) { $("syncText").textContent = text; $("sync").classList.toggle("shared", ok); }
 async function copyText(text, okMsg) {
@@ -2792,11 +2792,14 @@ function cutCifraClubPage(t) {
 }
 function importFromHash() {
   // Atalho do iPhone (Compartilhar no app do Cifra Club): #colar=<texto>&nome=<título da página>
-  const c = location.hash.match(/^#colar=([^&]*)(?:&nome=(.*))?$/);
-  let d = null;
+  // Tudo depois de #colar= (o texto pode trazer "&" sem codificar); &nome= só se vier no fim
+  const c = location.hash.startsWith("#colar=") ? (() => { const r = location.hash.slice(7), i = r.lastIndexOf("&nome="); return i >= 0 && !/%0A|\n/i.test(r.slice(i)) ? [null, r.slice(0, i), r.slice(i + 6)] : [null, r, ""]; })() : null;
+  let d = null, info = "";
   if (c) {
     try {
-      let raw = decodeURIComponent(c[1]);
+      let raw;
+      try { raw = decodeURIComponent(c[1]); } catch (e) { raw = c[1].replace(/%([0-9a-f]{2})/gi, (x, h) => String.fromCharCode(parseInt(h, 16))); }
+      info = `O atalho mandou ${raw.length} letras`;
       // Página inteira em HTML: fica só com o <pre> da cifra
       const pre = raw.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);
       if (pre) raw = pre[1];
@@ -2809,13 +2812,13 @@ function importFromHash() {
       const page = c[2] ? decodeURIComponent(c[2]).split(" - ") : [];
       const tom = raw.match(/^\s*Tom:\s*([A-G][#b]?m?)\s*$/m);
       d = { t: page[0] || "", a: page[1] || "", k: tom ? tom[1] : "", c: raw };
-    } catch (e) {}
+    } catch (e) { info += " (erro: " + e.message + ")"; }
   }
   const m = location.hash.match(/^#importar=(.*)$/);
   if (!m && !c) return;
   if (m) { try { d = JSON.parse(decodeURIComponent(m[1])); } catch (e) {} }
   history.replaceState(null, "", location.pathname);
-  if (!d || !d.c) return;
+  if (!d || !d.c) { if (c) toast((info || "O atalho não mandou nada") + ". Não achei a cifra; me mande um print disto.", 9000); return; }
   const key = (d.k || "").trim();
   openEditor(null, null, { title: (d.t || "").trim(), artist: (d.a || "").trim(), key: parseKey(key) ? key : "", status: "completa", full: cleanPaste(d.c) });
   toast("Cifra do Cifra Club pronta. Confira o tom e salve.");
