@@ -2872,6 +2872,7 @@ function ccFromHtml(h) {
   return { t: txt(doc.querySelector("h1")), a: txt(doc.querySelector("h2")), k, c: (k ? "Tom: " + k + "\n" : "") + pre.textContent };
 }
 function ccOpen(d) {
+  if (d && /^\s*https?:\/\/\S+\s*$/.test(d.c || "")) { toast("Você copiou só o link. O link não traz a cifra: use o atalho Mandar pra Banda (iPhone) ou abra a música no navegador e copie a cifra.", 10000); return; }
   if (!d || !d.c || !d.c.trim()) { toast("Não achei a cifra no que o atalho copiou. Me mande um print.", 9000); return; }
   const key = (d.k || "").trim();
   openEditor(null, null, { title: (d.t || "").trim(), artist: (d.a || "").trim(), key: parseKey(key) ? key : "", status: "completa", full: cleanPaste(ccNoTom(d.c)) });
