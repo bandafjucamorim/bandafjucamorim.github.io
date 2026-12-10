@@ -2095,7 +2095,7 @@ function openEditor(id, presetTitle, preset) {
         <label>Letra com cifra <span class="help">Opcional. Abra a música no Cifra Club, selecione o texto da cifra, copie e cole aqui. O app muda o tom dos acordes e mantém a letra igual.</span>
           <textarea id="fFull" spellcheck="false" style="min-height:220px">${esc(s.full || "")}</textarea>
         </label>
-        <label>Observação<input type="text" id="fNote" placeholder="ex.: começa só no violão" value="${esc(s.note || "")}"></label>
+        <label>Observação<input type="text" id="fNote" placeholder="ex.: Tom C para meninos, começa do teclado" value="${esc(s.note || "")}"></label>
         <p class="help" id="formErr" style="color:var(--danger)"></p>
         ${id ? `<div><span id="delWrap"><button type="button" class="btn ghost danger" id="delSong">Excluir música</button></span></div>` : ""}
       </form>
