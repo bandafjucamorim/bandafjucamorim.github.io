@@ -2832,6 +2832,12 @@ importFromHash();
 window.addEventListener("hashchange", importFromHash);
 // Atalho do iPhone, jeito novo: o atalho copia a página do Cifra Club e abre #cifraclub; aqui um toque cola
 const CC_UI = /^(cifra club|cifras|acordes|tom|afina[cç][aã]o|capotraste|simplificar.*|auto ?rolagem|texto|exibir.*|imprimir|v[ií]deo.*|tutorial.*|letra|baixo|teclado|violão.*|guitarra|ukulele|cavaco|viol[aã]o e guitarra|mais|menu|entrar|buscar|pesquisar|composi.*|\d+ exibi[cç][oõ]es|.*\.\.\.)$/i;
+// Nome/artista: não pode ser lista de acordes ("• G", "G/B"), marcador ou número
+function ccNameLike(l) {
+  if (/^[•·*\-–—\d]/.test(l)) return false;
+  if (l.split(/\s+/).every(w => /^[A-G][#b]?[a-z0-9()+°º#b]*(\/[A-G][#b]?)?$/.test(w))) return false;
+  return /\p{L}{3,}/u.test(l);
+}
 function ccFromText(t) {
   t = (t || "").replace(/\r/g, "").replace(/\u00a0/g, " ");
   const L = t.split("\n").map(l => l.trim());
@@ -2841,7 +2847,7 @@ function ccFromText(t) {
   if (m) { title = m[1].trim(); artist = m[2].trim(); }
   else if (ti > 0) {
     const prev = [];
-    for (let i = ti - 1; i >= 0 && prev.length < 2; i--) { const l = L[i]; if (l && l.length < 60 && !CC_UI.test(l)) prev.unshift(l); }
+    for (let i = ti - 1; i >= 0 && prev.length < 2; i--) { const l = L[i]; if (l && l.length < 60 && !CC_UI.test(l) && ccNameLike(l)) prev.unshift(l); }
     if (prev.length === 2) { title = prev[0]; artist = prev[1]; } else if (prev.length === 1) title = prev[0];
   }
   const body = cutCifraClubPage(t).split("\n").filter(l => !/^\s*(capotraste.*|afina[cç][aã]o.*|simplificar cifra|auto ?rolagem|exibir cifra.*|imprimir|v[ií]deo aula)\s*$/i.test(l)).join("\n");
