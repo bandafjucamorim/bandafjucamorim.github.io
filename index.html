@@ -181,6 +181,10 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 .ccrow { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 0; text-align: center; }
 .btn.ccbtn { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: #ff6d00; border-color: #ff6d00; color: #fff; font-weight: 700; justify-content: center; }
 .ccbtn img { width: 20px; height: 20px; border-radius: 4px; background: #fff; }
+#ccPaste { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.ccp-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; text-align: center; width: 100%; max-width: 340px; }
+.ccp-go { font-size: 18px; min-height: 56px; }
+.ccp-x { justify-content: center; }
 .count { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 
 /* Repertório */
@@ -2826,6 +2830,64 @@ function importFromHash() {
 }
 importFromHash();
 window.addEventListener("hashchange", importFromHash);
+// Atalho do iPhone, jeito novo: o atalho copia a página do Cifra Club e abre #cifraclub; aqui um toque cola
+const CC_UI = /^(cifra club|cifras|acordes|tom|afina[cç][aã]o|capotraste|simplificar.*|auto ?rolagem|texto|exibir.*|imprimir|v[ií]deo.*|tutorial.*|letra|baixo|teclado|violão.*|guitarra|ukulele|cavaco|viol[aã]o e guitarra|mais|menu|entrar|buscar|pesquisar|composi.*|\d+ exibi[cç][oõ]es|.*\.\.\.)$/i;
+function ccFromText(t) {
+  t = (t || "").replace(/\r/g, "").replace(/\u00a0/g, " ");
+  const L = t.split("\n").map(l => l.trim());
+  const ti = L.findIndex(l => /^tom\s*:/i.test(l));
+  let title = "", artist = "";
+  const m = t.match(/^\s*(.+?) - (.+?) - Cifra Club\s*$/im);
+  if (m) { title = m[1].trim(); artist = m[2].trim(); }
+  else if (ti > 0) {
+    const prev = [];
+    for (let i = ti - 1; i >= 0 && prev.length < 2; i--) { const l = L[i]; if (l && l.length < 60 && !CC_UI.test(l)) prev.unshift(l); }
+    if (prev.length === 2) { title = prev[0]; artist = prev[1]; } else if (prev.length === 1) title = prev[0];
+  }
+  const body = cutCifraClubPage(t).split("\n").filter(l => !/^\s*(capotraste.*|afina[cç][aã]o.*|simplificar cifra|auto ?rolagem|exibir cifra.*|imprimir|v[ií]deo aula)\s*$/i.test(l)).join("\n");
+  const tom = body.match(/^\s*tom\s*:\s*([A-G][#b]?m?)\b/im);
+  return { t: title, a: artist, k: tom ? tom[1] : "", c: body };
+}
+function ccFromHtml(h) {
+  const doc = new DOMParser().parseFromString(h, "text/html");
+  const pres = [...doc.querySelectorAll("pre")].sort((a, b) => b.textContent.length - a.textContent.length);
+  if (!pres.length) return ccFromText(doc.body ? doc.body.innerText || doc.body.textContent : "");
+  const txt = el => (el ? el.textContent : "").trim();
+  const tomEl = doc.querySelector("#cifra_tom a, #cifra_tom");
+  const k = (txt(tomEl).match(/[A-G][#b]?m?/) || [""])[0];
+  const pre = pres[0].cloneNode(true); pre.querySelectorAll("br").forEach(b => b.replaceWith("\n"));
+  return { t: txt(doc.querySelector("h1")), a: txt(doc.querySelector("h2")), k, c: (k ? "Tom: " + k + "\n" : "") + pre.textContent };
+}
+function ccOpen(d) {
+  if (!d || !d.c || !d.c.trim()) { toast("Não achei a cifra no que o atalho copiou. Me mande um print.", 9000); return; }
+  const key = (d.k || "").trim();
+  openEditor(null, null, { title: (d.t || "").trim(), artist: (d.a || "").trim(), key: parseKey(key) ? key : "", status: "completa", full: cleanPaste(d.c) });
+  toast("Cifra do Cifra Club pronta. Escolha Animadas ou Busca e salve.", 5000);
+}
+async function ccPaste() {
+  try {
+    if (navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      for (const it of items) if (it.types.includes("text/html")) { const h = await (await it.getType("text/html")).text(); const d = ccFromHtml(h); if (d.c && d.c.trim().length > 20) return ccOpen(d); }
+      for (const it of items) if (it.types.includes("text/plain")) return ccOpen(ccFromText(await (await it.getType("text/plain")).text()));
+    }
+    ccOpen(ccFromText(await navigator.clipboard.readText()));
+  } catch (e) { toast("O celular não deixou colar. Toque de novo e escolha Colar.", 6000); }
+}
+function ccPrompt() {
+  if (location.hash !== "#cifraclub") return;
+  history.replaceState(null, "", location.pathname);
+  let box = document.getElementById("ccPaste");
+  if (!box) {
+    box = document.createElement("div"); box.id = "ccPaste";
+    box.innerHTML = `<div class="ccp-card"><strong>Cifra copiada do Cifra Club</strong><button class="btn ccbtn ccp-go">Colar no app</button><button class="btn small ccp-x">Cancelar</button></div>`;
+    document.body.appendChild(box);
+    box.querySelector(".ccp-go").addEventListener("click", () => { box.remove(); ccPaste(); });
+    box.querySelector(".ccp-x").addEventListener("click", () => box.remove());
+  }
+}
+ccPrompt();
+window.addEventListener("hashchange", ccPrompt);
 // Tela sempre acesa enquanto o app está aberto na frente (para não apagar no meio da música)
 let wakeLock = null;
 async function keepAwake() {
