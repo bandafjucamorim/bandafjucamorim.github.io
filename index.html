@@ -2775,5 +2775,18 @@ route();
 renderAll();
 renderField();
 connectShared();
+// Tela sempre acesa enquanto o app está aberto na frente (para não apagar no meio da música)
+let wakeLock = null;
+async function keepAwake() {
+  if (!("wakeLock" in navigator) || document.visibilityState !== "visible" || wakeLock) return;
+  try { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } catch (e) { wakeLock = null; }
+}
+document.addEventListener("visibilitychange", keepAwake);
+["click", "touchend"].forEach(ev => document.addEventListener(ev, keepAwake, { passive: true }));
+keepAwake();
+// Sem internet: o site guarda o app no celular (sw.js) e as músicas ficam salvas no aparelho
+if (window.FIREBASE_CONFIG && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 </script>
 </body></html>
