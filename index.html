@@ -194,8 +194,6 @@ textarea { font-family: var(--font-mono); font-size: 16px; min-height: 180px; re
 /* Folha de cifra */
 .sheet { font-family: var(--font-mono); font-size: calc(16px * var(--zoom, 1)); line-height: 1.75; background: var(--sheet-bg); color: var(--sheet-ink); border: 0; border-radius: var(--radius); padding: 14px 16px; overflow-x: auto; white-space: pre; }
 .sheet .c { color: var(--sheet-chord); font-weight: 700; }
-.ccrow { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 0; text-align: center; }
-.ccbtn { text-decoration: none; display: inline-block; }
 /* Cada linha da cifra quebra para baixo em vez de sair da tela */
 .sheet .ln { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sheet .ln.pr { white-space: normal; }
@@ -1836,13 +1834,9 @@ function renderLibrary() {
     list.sort((a, b) => score(a) - score(b) || a.title.localeCompare(b.title, "pt"));
   }
   $("libCount").textContent = `${list.length} ${list.length === 1 ? "música" : "músicas"} · toque no nome para ver a cifra`;
-  // Não tem a música? Procura no Cifra Club pelo nome ou por um pedaço da letra.
-  // DuckDuckGo (não Google, que no iPhone abre o app do Google); mostra a lista: tocar abre o app do Cifra Club, segurar → "Abrir em Nova Aba" abre no Safari (onde o favorito funciona)
-  const cc = ui.q.trim() ? `<a class="btn ccbtn" target="_blank" rel="noopener" href="https://duckduckgo.com/?q=${encodeURIComponent(ui.q.trim() + " site:cifraclub.com.br")}">🔎 Procurar “${esc(ui.q.trim())}” no Cifra Club</a>` : "";
-  const favLink = window.FIREBASE_CONFIG ? `<a class="help" href="favorito.html">Trazer letra e cifra de lá com 1 toque</a>` : "";
-  if (!list.length) { $("libList").innerHTML = `<div class="list"><div class="empty">Não temos essa música no app.<div class="ccrow">${cc}${favLink}</div><button class="btn small" data-add-title="${esc(ui.q)}">+ Nova música</button></div></div>`; return; }
+  if (!list.length) { $("libList").innerHTML = `<div class="list"><div class="empty">Nada encontrado. Que tal cadastrar? <button class="btn small" data-add-title="${esc(ui.q)}">+ Nova música</button></div></div>`; return; }
   // Só os nomes; a cifra e a letra abrem ao tocar
-  $("libList").innerHTML = list.map(s => ui.lib === s.id ? songCard(s, { key: ui.keys[s.id] || s.key, lib: true }) : songRow(s)).join("") + (cc ? `<div class="ccrow"><span class="help">Não é nenhuma dessas?</span>${cc}${favLink}</div>` : "");
+  $("libList").innerHTML = list.map(s => ui.lib === s.id ? songCard(s, { key: ui.keys[s.id] || s.key, lib: true }) : songRow(s)).join("");
 }
 function songRow(s) {
   const k = ui.keys[s.id] || s.key;
@@ -2782,6 +2776,17 @@ renderAll();
 renderField();
 connectShared();
 // Favorito "Mandar pra Banda": o Cifra Club abre o app com #importar=… (nome, artista, tom e cifra)
+// Texto da página inteira do Cifra Club (menus, diagramas, rodapé): guarda só de "Tom:" até antes do rodapé
+function cutCifraClubPage(t) {
+  const L = t.replace(/\r/g, "").split("\n");
+  let a = L.findIndex(l => /^\s*tom\s*:/i.test(l));
+  if (a < 0) a = L.findIndex(l => /^\s*\[[^\]]+\]/.test(l));
+  if (a < 0) return t;
+  const endRe = /^\s*(composi[cç][aã]o|colabora[cç][aã]o e revis[aã]o|enviada por|exibir cifra em|coment[aá]rios|ver mais|mais acessadas|v[ií]deo aula|aprenda a tocar|cifra club academy|outras m[uú]sicas)/i;
+  let b = L.findIndex((l, i) => i > a && endRe.test(l));
+  if (b < 0) b = L.length;
+  return L.slice(a, b).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
 function importFromHash() {
   // Atalho do iPhone (Compartilhar no app do Cifra Club): #colar=<texto>&nome=<título da página>
   const c = location.hash.match(/^#colar=([^&]*)(?:&nome=(.*))?$/);
@@ -2789,11 +2794,15 @@ function importFromHash() {
   if (c) {
     try {
       let raw = decodeURIComponent(c[1]);
+      // Página inteira em HTML: fica só com o <pre> da cifra
+      const pre = raw.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);
+      if (pre) raw = pre[1];
       // O atalho pode mandar o pedaço do HTML da página (de "<pre" até "</pre>"): tira as tags e os códigos
       if (/<\/?[a-z]|&[a-z]+;|^[^\n<]*class=/i.test(raw)) {
         raw = raw.replace(/^[^>\n]*>/, "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "");
         const ta = document.createElement("textarea"); ta.innerHTML = raw; raw = ta.value;
       }
+      raw = cutCifraClubPage(raw);
       const page = c[2] ? decodeURIComponent(c[2]).split(" - ") : [];
       const tom = raw.match(/^\s*Tom:\s*([A-G][#b]?m?)\s*$/m);
       d = { t: page[0] || "", a: page[1] || "", k: tom ? tom[1] : "", c: raw };
