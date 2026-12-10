@@ -1836,8 +1836,9 @@ function renderLibrary() {
     list.sort((a, b) => score(a) - score(b) || a.title.localeCompare(b.title, "pt"));
   }
   $("libCount").textContent = `${list.length} ${list.length === 1 ? "música" : "músicas"} · toque no nome para ver a cifra`;
-  // Não tem a música? Procura no Cifra Club pelo nome ou por um pedaço da letra
-  const cc = ui.q.trim() ? `<a class="btn ccbtn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("site:cifraclub.com.br " + ui.q.trim())}">🔎 Procurar “${esc(ui.q.trim())}” no Cifra Club</a>` : "";
+  // Não tem a música? Procura no Cifra Club pelo nome ou por um pedaço da letra.
+  // DuckDuckGo (não Google, que no iPhone abre o app do Google); "!ducky" já pula para o primeiro resultado
+  const cc = ui.q.trim() ? `<a class="btn ccbtn" target="_blank" rel="noopener" href="https://duckduckgo.com/?q=${encodeURIComponent("!ducky site:cifraclub.com.br " + ui.q.trim())}">🔎 Procurar “${esc(ui.q.trim())}” no Cifra Club</a>` : "";
   const favLink = window.FIREBASE_CONFIG ? `<a class="help" href="favorito.html">Trazer letra e cifra de lá com 1 toque</a>` : "";
   if (!list.length) { $("libList").innerHTML = `<div class="list"><div class="empty">Não temos essa música no app.<div class="ccrow">${cc}${favLink}</div><button class="btn small" data-add-title="${esc(ui.q)}">+ Nova música</button></div></div>`; return; }
   // Só os nomes; a cifra e a letra abrem ao tocar
