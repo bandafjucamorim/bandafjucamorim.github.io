@@ -2788,7 +2788,13 @@ function importFromHash() {
   let d = null;
   if (c) {
     try {
-      const raw = decodeURIComponent(c[1]), page = c[2] ? decodeURIComponent(c[2]).split(" - ") : [];
+      let raw = decodeURIComponent(c[1]);
+      // O atalho pode mandar o pedaço do HTML da página (de "<pre" até "</pre>"): tira as tags e os códigos
+      if (/<\/?[a-z]|&[a-z]+;|^[^\n<]*class=/i.test(raw)) {
+        raw = raw.replace(/^[^>\n]*>/, "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "");
+        const ta = document.createElement("textarea"); ta.innerHTML = raw; raw = ta.value;
+      }
+      const page = c[2] ? decodeURIComponent(c[2]).split(" - ") : [];
       const tom = raw.match(/^\s*Tom:\s*([A-G][#b]?m?)\s*$/m);
       d = { t: page[0] || "", a: page[1] || "", k: tom ? tom[1] : "", c: raw };
     } catch (e) {}
